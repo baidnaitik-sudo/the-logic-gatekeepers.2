@@ -102,50 +102,45 @@ export const Analytics: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 space-y-6">
+    <div className="page-shell">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="eyebrow">Lot Telemetry &amp; Process Control</div>
-          <h1 className="text-2xl font-semibold text-[#EAF2FF]">Analytics &amp; SPC Trend</h1>
+        <div className="flex flex-col gap-2">
+          <span className="type-label">Lot Telemetry &amp; Process Control</span>
+          <h1 className="type-page">Analytics &amp; SPC Trend</h1>
         </div>
         {datasetFilter === 'demo' && <DemoBadge label="Demo data" />}
       </div>
 
-      {/* Filters */}
-      <div className="panel p-4 flex flex-wrap items-center gap-4">
-        <div className="space-y-1">
-          <div className="eyebrow">Dataset</div>
-          <div className="flex rounded-lg border border-white/10 p-0.5 bg-[#0D1422]">
+      <div className="panel flex flex-wrap items-end gap-4">
+        <div className="flex flex-col gap-1">
+          <span className="type-label">Dataset</span>
+          <div className="flex flex-wrap gap-1">
             <button
               type="button"
               onClick={() => setDatasetFilter('demo')}
-              className={`rounded-md px-3 py-1 text-xs font-medium ${
-                datasetFilter === 'demo' ? 'bg-[#8B5CF6] text-white' : 'text-[#9FB0C9]'
-              }`}
+              className={`seg-btn ${datasetFilter === 'demo' ? 'seg-btn-active' : ''}`}
             >
               Demo dataset ({demoDataset.length})
             </button>
             <button
               type="button"
               onClick={() => setDatasetFilter('mine')}
-              className={`rounded-md px-3 py-1 text-xs font-medium ${
-                datasetFilter === 'mine' ? 'bg-[#00D9FF] text-[#050911]' : 'text-[#9FB0C9]'
-              }`}
+              className={`seg-btn ${datasetFilter === 'mine' ? 'seg-btn-active' : ''}`}
             >
               My uploads ({realRecords.length})
             </button>
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label className="eyebrow block" htmlFor="filter-type">
+        <div className="flex flex-col gap-1">
+          <label className="type-label" htmlFor="filter-type">
             Inspection Type
           </label>
           <select
             id="filter-type"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as typeof typeFilter)}
-            className="rounded-lg border border-white/15 bg-[#0D1422] px-3 py-1.5 text-xs text-[#EAF2FF]"
+            className="ctrl-input"
           >
             <option value="all">All types</option>
             <option value="wafer">Wafer</option>
@@ -153,15 +148,15 @@ export const Analytics: React.FC = () => {
           </select>
         </div>
 
-        <div className="space-y-1">
-          <label className="eyebrow block" htmlFor="filter-status">
+        <div className="flex flex-col gap-1">
+          <label className="type-label" htmlFor="filter-status">
             Status
           </label>
           <select
             id="filter-status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-            className="rounded-lg border border-white/15 bg-[#0D1422] px-3 py-1.5 text-xs text-[#EAF2FF]"
+            className="ctrl-input"
           >
             <option value="all">All statuses</option>
             <option value="clear">Clear</option>
@@ -175,79 +170,82 @@ export const Analytics: React.FC = () => {
       {datasetFilter === 'mine' && realRecords.length === 0 ? (
         <EmptyState
           title="No user-uploaded inspections yet"
-          description="Your own uploads are kept strictly separate from the synthetic demo dataset. Upload and inspect an image in AI Inspection to populate your personal metrics, or switch the filter back to Demo dataset."
+          description="Your own uploads are kept strictly separate from the synthetic demo dataset; upload an image in AI Inspection to populate personal metrics."
           actionLabel="Upload in AI Inspection"
           actionTo="/inspect"
         />
       ) : (
-        <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <Kpi label="Inspections" value={totalInspections} accent="cyan" />
+        <div className="section-stack">
+          <div className="card-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+            <Kpi label="Inspections" value={totalInspections} />
             <Kpi label="Findings" value={totalFindings} accent="warning" />
-            <Kpi label="Findings / inspection" value={findingsPerInsp} accent="violet" />
-            <Kpi label="Mean analysis time" value={meanMs} accent="success" />
+            <Kpi label="Findings / inspection" value={findingsPerInsp} />
+            <Kpi label="Mean analysis time" value={meanMs} />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="panel p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">Defect Distribution</span>
+          <div className="card-grid grid-cols-1 lg:grid-cols-2">
+            <div className="panel flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="type-label">Defect Distribution</span>
                 {datasetFilter === 'demo' && <DemoBadge label="Demo data" />}
               </div>
               <DonutChart
                 slices={[
                   { label: 'Scratch', value: classTotals.scratch, color: '#00D9FF' },
-                  { label: 'Crack', value: classTotals.crack, color: '#EF4444' },
-                  { label: 'Contamination', value: classTotals.contamination, color: '#F59E0B' },
-                  { label: 'Irregular pattern', value: classTotals.irregular, color: '#8B5CF6' },
+                  { label: 'Crack', value: classTotals.crack, color: '#9FB0C9' },
+                  { label: 'Contamination', value: classTotals.contamination, color: '#7C8DA6' },
+                  { label: 'Irregular pattern', value: classTotals.irregular, color: '#5A6A80' },
                 ]}
               />
+              <p className="type-meta text-[#7C8DA6]">Unit: finding count · Range: filtered inspections</p>
             </div>
 
-            <div className="panel p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">Findings by Class</span>
+            <div className="panel flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="type-label">Findings by Class</span>
                 {datasetFilter === 'demo' && <DemoBadge label="Demo data" />}
               </div>
               <HorizontalBarChart
                 items={[
                   { label: 'Scratch', value: classTotals.scratch, color: '#00D9FF' },
-                  { label: 'Crack', value: classTotals.crack, color: '#EF4444' },
-                  { label: 'Contamination', value: classTotals.contamination, color: '#F59E0B' },
-                  { label: 'Irregular pattern', value: classTotals.irregular, color: '#8B5CF6' },
+                  { label: 'Crack', value: classTotals.crack, color: '#9FB0C9' },
+                  { label: 'Contamination', value: classTotals.contamination, color: '#7C8DA6' },
+                  { label: 'Irregular pattern', value: classTotals.irregular, color: '#5A6A80' },
                 ]}
               />
+              <p className="type-meta text-[#7C8DA6]">Unit: finding count · Range: filtered inspections</p>
             </div>
 
-            <div className="panel p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">Inspections per Day (14 Days)</span>
+            <div className="panel flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="type-label">Inspections per Day</span>
                 {datasetFilter === 'demo' && <DemoBadge label="Demo data" />}
               </div>
-              <ColumnChart bars={dailyColumns} />
+              <ColumnChart bars={dailyColumns} color="#9FB0C9" />
+              <p className="type-meta text-[#7C8DA6]">Unit: inspections/day · Range: last 14 days</p>
             </div>
 
-            <div className="panel p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">Findings per Inspection</span>
+            <div className="panel flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="type-label">Findings per Inspection</span>
                 {datasetFilter === 'demo' && <DemoBadge label="Demo data" />}
               </div>
-              <LineTrendChart points={linePoints} />
+              <LineTrendChart points={linePoints} color="#9FB0C9" />
+              <p className="type-meta text-[#7C8DA6]">Unit: findings/run · Range: ordered inspections</p>
             </div>
           </div>
-        </>
+        </div>
       )}
 
-      {/* SPC Section */}
-      <section className="panel p-5 space-y-4">
+      <section className="panel-raised flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="eyebrow">Statistical Process Control</div>
-            <h2 className="text-lg font-semibold text-[#EAF2FF]">3-Sigma Individuals Chart</h2>
+          <div className="flex flex-col gap-1">
+            <span className="type-label">Statistical Process Control</span>
+            <h2 className="type-section">3-Sigma Individuals Chart</h2>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {spcSummary.source === 'demo' && <DemoBadge label="Demo dataset — needs 5 real inspections" />}
-            <span className="font-mono text-xs text-[#6B7D99]">
+            <span className="type-meta font-mono tabular text-[#7C8DA6]">
               {spcSummary.source === 'real'
                 ? `${realRecords.length} user inspections`
                 : `Demo fallback (${realRecords.length}/5 real)`}
@@ -255,45 +253,51 @@ export const Analytics: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-xl border border-white/10 bg-[#0D1422] p-4">
+        <div className="card-grid grid-cols-1 lg:grid-cols-2">
+          <div className="hairline flex flex-col gap-2">
             <SpcChart series={spcSummary.defectRate} title="Defect Rate (Findings / Inspection)" />
+            <p className="type-meta text-[#7C8DA6]">Unit: findings/inspection · 3-sigma individuals chart</p>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-[#0D1422] p-4">
+          <div className="hairline flex flex-col gap-2">
             {spcSummary.yieldSeries ? (
-              <SpcChart series={spcSummary.yieldSeries} title="Estimated Wafer Yield (%)" unit="%" />
+              <>
+                <SpcChart series={spcSummary.yieldSeries} title="Estimated Wafer Yield (%)" unit="%" />
+                <p className="type-meta text-[#7C8DA6]">Unit: die yield (%) · 3-sigma individuals chart</p>
+              </>
             ) : (
-              <div className="py-12 text-center text-xs text-[#6B7D99]">
+              <p className="type-body py-8 text-center text-[#7C8DA6]">
                 Yield series omitted because fewer than 2 wafer-map yield measurements exist in the active set.
-              </div>
+              </p>
             )}
           </div>
         </div>
 
-        <p className="text-xs text-[#9FB0C9]">
+        <p className="type-body">
           A point above the upper limit means this inspection found more than the process&apos;s own recent
           history explains. It is a signal to look, not a diagnosis.
         </p>
 
         {spcSummary.defectRate.flagged.length > 0 && (
-          <div className="rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 p-3 space-y-1">
-            <div className="eyebrow text-[#FCA5A5]">Out-of-Control Signals</div>
+          <div className="error-banner flex flex-col gap-1">
+            <span className="type-label text-[#FCA5A5]">Out-of-Control Signals</span>
             {spcSummary.defectRate.flagged.map((p) => (
-              <div key={p.id} className="font-mono text-xs text-[#EAF2FF]">
+              <div key={p.id} className="type-dense font-mono tabular text-[#EAF2FF]">
                 {p.id} · {formatDate(p.ts)} · {p.value} findings (exceeds 3σ limit)
               </div>
             ))}
           </div>
         )}
 
-        <div className="text-xs text-[#6B7D99]">
-          3-sigma individuals chart caption:{' '}
-          {spcSummary.source === 'demo'
-            ? 'Demo dataset — needs 5 real inspections before switching from demo fallback.'
-            : 'Computed from your real uploaded inspections.'}{' '}
-          <Link to="/inspect" className="text-[#00D9FF] hover:underline">
-            Run an inspection →
+        <div className="hairline flex flex-wrap items-center justify-between gap-2 type-meta text-[#7C8DA6]">
+          <span>
+            3-sigma individuals chart caption:{' '}
+            {spcSummary.source === 'demo'
+              ? 'Demo dataset — needs 5 real inspections before switching from demo fallback.'
+              : 'Computed from your real uploaded inspections.'}
+          </span>
+          <Link to="/inspect" className="btn-secondary">
+            Run an inspection
           </Link>
         </div>
       </section>

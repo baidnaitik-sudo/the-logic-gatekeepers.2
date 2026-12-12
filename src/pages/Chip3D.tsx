@@ -119,13 +119,11 @@ const ChipScene: React.FC<{
       <directionalLight position={[5, 8, 5]} intensity={1.1} />
       <directionalLight position={[-4, -4, -3]} intensity={0.35} />
 
-      {/* Package: dark slab */}
       <mesh position={[0, pkgY, 0]}>
         <boxGeometry args={[3.8, 0.22, 3.8]} />
         <meshStandardMaterial color="#111827" roughness={0.65} metalness={0.2} />
       </mesh>
 
-      {/* Pins along two opposite edges */}
       {pinOffsets.map((z) => (
         <React.Fragment key={z}>
           <mesh position={[-2.08, pkgY, z]}>
@@ -139,19 +137,16 @@ const ChipScene: React.FC<{
         </React.Fragment>
       ))}
 
-      {/* Substrate: green slab */}
       <mesh position={[0, subY, 0]}>
         <boxGeometry args={[3.2, 0.14, 3.2]} />
         <meshStandardMaterial color="#14532d" roughness={0.55} metalness={0.15} />
       </mesh>
 
-      {/* Die: smaller slab with circuit surface texture */}
       <mesh position={[0, dieY, 0]}>
         <boxGeometry args={[2.2, 0.12, 2.2]} />
         <meshStandardMaterial map={dieTex} roughness={0.35} metalness={0.45} />
       </mesh>
 
-      {/* Surface markers mapped linearly from image coordinates onto the die's top face */}
       {displayMode !== 'original' &&
         defects.map((d, idx) => {
           const u = d.centroid.x / Math.max(1, imgW);
@@ -172,7 +167,7 @@ const ChipScene: React.FC<{
                 <meshStandardMaterial color={color} emissive={color} emissiveIntensity={active ? 0.7 : 0.25} />
               </mesh>
               <Html center distanceFactor={6} style={{ pointerEvents: 'none' }}>
-                <span className="rounded bg-[#070B14]/90 border border-white/25 px-1 py-0.5 font-mono text-[10px] text-[#EAF2FF]">
+                <span className="rounded-[6px] bg-[#070B14]/90 border border-white/25 px-1.5 py-0.5 font-mono type-label text-[#EAF2FF]">
                   {idx + 1}
                 </span>
               </Html>
@@ -199,7 +194,7 @@ export const Chip3D: React.FC = () => {
 
   if (!current) {
     return (
-      <div className="mx-auto max-w-[1440px] px-4 py-8">
+      <div className="page-shell">
         <EmptyState
           title="No current inspection for 3D chip view"
           description="Run an inspection in AI Inspection Studio to map surface findings onto the 3D die surface."
@@ -225,22 +220,21 @@ export const Chip3D: React.FC = () => {
   const selected = selectedIdx !== null ? defects[selectedIdx] ?? null : null;
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 space-y-5">
+    <div className="page-shell">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="eyebrow">3D Surface Coordinate Projection</div>
-          <h1 className="text-2xl font-semibold text-[#EAF2FF]">3D Chip</h1>
+        <div className="flex flex-col gap-2">
+          <span className="type-label">3D Surface Coordinate Projection</span>
+          <h1 className="type-page">3D Chip</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs text-[#9FB0C9]">{current.id}</span>
+          <span className="type-meta font-mono tabular text-[#9FB0C9]">{current.id}</span>
           {current.sample && <DemoBadge label="Demo sample" />}
           <StatusBadge status={current.result.status} />
         </div>
       </div>
 
-      {/* Controls Bar */}
-      <div className="panel p-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="panel flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1">
           {(
             [
               { id: 'original', label: 'Original model' },
@@ -252,35 +246,38 @@ export const Chip3D: React.FC = () => {
               key={m.id}
               type="button"
               onClick={() => setDisplayMode(m.id)}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${
-                displayMode === m.id ? 'bg-[#00D9FF] text-[#050911]' : 'bg-white/[0.04] text-[#9FB0C9]'
-              }`}
+              className={`seg-btn ${displayMode === m.id ? 'seg-btn-active' : ''}`}
             >
               {m.label}
             </button>
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="eyebrow">Exploded</span>
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={exploded}
-            onChange={(e) => setExploded(Number(e.target.value))}
-            className="w-24 accent-[#00D9FF]"
-            aria-label="Exploded view separation"
-          />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <label htmlFor="exploded-range" className="type-label">
+              Exploded
+            </label>
+            <input
+              id="exploded-range"
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={exploded}
+              onChange={(e) => setExploded(Number(e.target.value))}
+              className="w-24 accent-[#00D9FF]"
+              aria-label="Exploded view separation"
+            />
+          </div>
           {!webglFailed && (
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               {(['top', 'side', 'bottom', 'iso'] as CameraPreset[]).map((p) => (
                 <button
                   key={p}
                   type="button"
                   onClick={() => applyCameraPreset(p)}
-                  className="btn-secondary !px-2.5 !py-1 text-xs capitalize"
+                  className="btn-secondary capitalize"
                 >
                   {p === 'iso' ? 'Reset' : p}
                 </button>
@@ -290,27 +287,27 @@ export const Chip3D: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-8 space-y-3">
-          <div className={`grid gap-4 ${displayMode === 'split' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        <div className="lg:col-span-8 flex flex-col gap-3">
+          <div className={`grid gap-3 ${displayMode === 'split' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
             {displayMode === 'split' && (
-              <div className="panel p-3 space-y-2">
-                <div className="eyebrow">Annotated 2D Capture</div>
+              <div className="panel flex flex-col gap-2">
+                <span className="type-label">Annotated 2D Capture</span>
                 <img
                   src={current.annotated || current.sourceUrl}
                   alt="Annotated 2D inspection"
-                  className="w-full rounded-lg border border-white/10 max-h-[420px] object-contain bg-[#050810]"
+                  className="w-full rounded-[10px] border border-white/10 max-h-[420px] object-contain bg-[#070B14]"
                 />
               </div>
             )}
 
-            <div className="panel overflow-hidden">
+            <div className="panel-raised !p-0 overflow-hidden">
               {webglFailed ? (
-                <div className="p-4 space-y-3">
-                  <div className="rounded-lg border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-3 py-2 text-xs text-[#FDE68A]">
+                <div className="p-4 flex flex-col gap-3">
+                  <p className="type-body text-[#F59E0B]">
                     WebGL is unavailable in this environment; showing 2D annotated fallback with surface markers.
-                  </div>
-                  <div className="relative inline-block w-full bg-[#050810] rounded-lg overflow-hidden">
+                  </p>
+                  <div className="w-full bg-[#070B14] rounded-[10px] overflow-hidden">
                     <img
                       src={current.annotated || current.sourceUrl}
                       alt="2D fallback surface markers"
@@ -319,7 +316,7 @@ export const Chip3D: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="h-[440px] w-full bg-[#050810]">
+                <div className="h-[440px] w-full bg-[#070B14]">
                   <WebGLErrorBoundary onFail={() => setWebglFailed(true)}>
                     <Canvas camera={{ position: [3.6, 3.3, 3.6], fov: 42 }}>
                       <ChipScene
@@ -339,32 +336,27 @@ export const Chip3D: React.FC = () => {
             </div>
           </div>
 
-          <p className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-[#9FB0C9]">
+          <p className="type-meta text-[#7C8DA6] max-w-[65ch]">
             Markers are surface positions: image coordinates are mapped linearly onto the die&apos;s top face. No
             depth or internal structure is inferred from a single image.
           </p>
         </div>
 
-        {/* Right: Marker list + Selected marker detail */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="panel p-4 space-y-2.5">
-            <div className="eyebrow">Surface Markers ({defects.length})</div>
+        <div className="lg:col-span-4 flex flex-col gap-3">
+          <div className="panel flex flex-col gap-3">
+            <span className="type-label">Surface Markers ({defects.length})</span>
             {defects.length === 0 ? (
-              <p className="text-xs text-[#9FB0C9]">
+              <p className="type-body">
                 No findings were detected on this capture, so the die surface carries no defect markers.
               </p>
             ) : (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {defects.map((d, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => setSelectedIdx(idx)}
-                    className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs transition ${
-                      selectedIdx === idx
-                        ? 'border-[#00D9FF] bg-[#00D9FF]/15 text-[#EAF2FF]'
-                        : 'border-white/10 bg-white/[0.03] text-[#9FB0C9]'
-                    }`}
+                    className={`seg-btn font-mono ${selectedIdx === idx ? 'seg-btn-active' : ''}`}
                   >
                     #{idx + 1} {classLabel(d.cls)}
                   </button>
@@ -374,49 +366,49 @@ export const Chip3D: React.FC = () => {
           </div>
 
           {selected && selectedIdx !== null && (
-            <div className="panel p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">Marker #{selectedIdx + 1} Detail</span>
+            <div className="panel flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="type-label">Marker #{selectedIdx + 1} Detail</span>
                 <SeverityBadge severity={selected.severity} />
               </div>
 
               {current.crops[selectedIdx] && (
-                <div className="rounded-lg border border-white/10 bg-[#050810] p-2 flex justify-center">
+                <div className="rounded-[10px] border border-white/10 bg-[#070B14] p-2 flex justify-center">
                   <img
                     src={current.crops[selectedIdx]}
                     alt={`Crop for defect ${selectedIdx + 1}`}
-                    className="h-36 w-36 rounded object-contain"
+                    className="h-36 w-36 rounded-[6px] object-contain"
                   />
                 </div>
               )}
 
-              <div className="space-y-1.5 font-mono text-xs">
-                <div className="flex justify-between">
-                  <span className="text-[#6B7D99]">Inspection ID</span>
-                  <span className="text-[#EAF2FF]">{current.id}</span>
+              <div className="hairline flex flex-col gap-2 type-dense font-mono tabular">
+                <div className="flex items-baseline gap-3">
+                  <span className="w-[120px] shrink-0 text-[#7C8DA6]">Inspection ID</span>
+                  <span className="text-[#EAF2FF] break-anywhere">{current.id}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[#6B7D99]">Class</span>
+                <div className="flex items-baseline gap-3">
+                  <span className="w-[120px] shrink-0 text-[#7C8DA6]">Class</span>
                   <span className="text-[#EAF2FF]">{classLabel(selected.cls)}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[#6B7D99]">Relative strength</span>
-                  <span className="text-[#00D9FF]">{selected.score}/96</span>
+                <div className="flex items-baseline gap-3">
+                  <span className="w-[120px] shrink-0 text-[#7C8DA6]">Strength</span>
+                  <span className="text-[#EAF2FF]">{selected.score}/96</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[#6B7D99]">Image coordinates</span>
+                <div className="flex items-baseline gap-3">
+                  <span className="w-[120px] shrink-0 text-[#7C8DA6]">Image coords</span>
                   <span className="text-[#EAF2FF]">
                     ({Math.round(selected.centroid.x)}, {Math.round(selected.centroid.y)}) px
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[#6B7D99]">Bounding size</span>
+                <div className="flex items-baseline gap-3">
+                  <span className="w-[120px] shrink-0 text-[#7C8DA6]">Bounding size</span>
                   <span className="text-[#EAF2FF]">
                     {selected.bbox.w}×{selected.bbox.h} px
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[#6B7D99]">Area share</span>
+                <div className="flex items-baseline gap-3">
+                  <span className="w-[120px] shrink-0 text-[#7C8DA6]">Area share</span>
                   <span className="text-[#EAF2FF]">{formatPercent(selected.coverage, 3)}</span>
                 </div>
               </div>

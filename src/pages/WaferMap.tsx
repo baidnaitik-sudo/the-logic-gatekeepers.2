@@ -67,7 +67,7 @@ export const WaferMap: React.FC = () => {
 
   if (!current) {
     return (
-      <div className="mx-auto max-w-[1440px] px-4 py-8">
+      <div className="page-shell">
         <EmptyState
           title="No inspection available for wafer mapping"
           description="Run an inspection on a wafer image in AI Inspection to generate a die grid, yield estimate, and cluster classification."
@@ -107,45 +107,48 @@ export const WaferMap: React.FC = () => {
     !normalizeRuleVsModel(waferMap.cluster.pattern, prediction.label);
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 space-y-6">
+    <div className="page-shell">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="eyebrow">Die-Level Spatial Analysis</div>
-          <h1 className="text-2xl font-semibold text-[#EAF2FF]">Wafer Map &amp; Yield</h1>
+        <div className="flex flex-col gap-2">
+          <span className="type-label">Die-Level Spatial Analysis</span>
+          <h1 className="type-page">Wafer Map &amp; Yield</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs text-[#9FB0C9]">{current.id}</span>
+          <span className="type-meta font-mono tabular text-[#9FB0C9]">{current.id}</span>
           {current.sample && <DemoBadge label="Demo sample" />}
           <StatusBadge status={current.result.status} />
         </div>
       </div>
 
       {!waferMap || !waferMap.hasWafer ? (
-        <div className="space-y-4">
-          <div className="panel-surface p-5 space-y-2">
-            <div className="eyebrow">Component Fallback</div>
-            <h2 className="text-base font-semibold text-[#EAF2FF]">No circular wafer disc detected</h2>
-            <p className="text-sm text-[#9FB0C9]">
-              A wafer map needs a circular wafer region in the image. "{current.name}" was analysed as a full
-              component frame ({current.width}×{current.height} px), so no die grid or wafer yield is invented.
+        <div className="section-stack">
+          <div className="panel-raised flex flex-col gap-2">
+            <span className="type-label">Component Fallback</span>
+            <h2 className="type-section">No circular wafer disc detected</h2>
+            <p className="type-body">
+              A wafer map needs a circular wafer region in the image. &quot;{current.name}&quot; was analysed as a
+              full component frame ({current.width}×{current.height} px), so no die grid or wafer yield is invented.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Kpi label="Total findings" value={current.result.total} accent="cyan" />
+          <div className="card-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+            <Kpi label="Total findings" value={current.result.total} />
             <Kpi label="Status" value={current.result.status.toUpperCase()} />
             <Kpi label="Area flagged" value={`${current.result.totalCoverage.toFixed(3)}%`} />
             <Kpi label="Inspection type" value={current.type} />
           </div>
 
-          <div className="panel p-4">
-            <div className="eyebrow mb-3">Findings Summary</div>
+          <div className="panel flex flex-col gap-3">
+            <h2 className="type-card">Findings Summary</h2>
             {current.result.defects.length === 0 ? (
-              <p className="text-sm text-[#9FB0C9]">No surface defects were flagged on this component capture.</p>
+              <p className="type-body">No surface defects were flagged on this component capture.</p>
             ) : (
-              <div className="space-y-2">
+              <div className="flex flex-col">
                 {current.result.defects.map((d, idx) => (
-                  <div key={idx} className="flex justify-between border-b border-white/5 pb-2 text-xs font-mono">
+                  <div
+                    key={idx}
+                    className="flex flex-wrap justify-between gap-2 border-b border-white/[0.07] py-3 type-dense font-mono tabular"
+                  >
                     <span className="text-[#EAF2FF]">
                       #{idx + 1} {d.cls} ({d.severity})
                     </span>
@@ -159,8 +162,8 @@ export const WaferMap: React.FC = () => {
           </div>
         </div>
       ) : (
-        <>
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="section-stack">
+          <div className="card-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
             <Kpi
               label="Estimated die yield"
               value={`${waferMap.yieldPct.toFixed(1)}%`}
@@ -174,18 +177,19 @@ export const WaferMap: React.FC = () => {
               label="Cluster pattern"
               value={waferMap.cluster.pattern}
               sub={`${waferMap.cluster.metrics.failCount} fail dies`}
-              accent="cyan"
             />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Wafer Grid */}
-            <div className="lg:col-span-6 panel p-4 space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+            <div className="lg:col-span-6 panel-raised flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="eyebrow">Die Grid ({waferMap.gridSize}×{waferMap.gridSize})</div>
+                <span className="type-label">Die Grid ({waferMap.gridSize}×{waferMap.gridSize})</span>
                 <div className="flex items-center gap-3">
-                  <span className="font-mono text-xs text-[#9FB0C9]">Grid</span>
+                  <label htmlFor="wafer-grid-range" className="type-meta font-mono text-[#9FB0C9]">
+                    Grid
+                  </label>
                   <input
+                    id="wafer-grid-range"
                     type="range"
                     min={8}
                     max={40}
@@ -195,11 +199,13 @@ export const WaferMap: React.FC = () => {
                     className="w-28 accent-[#00D9FF]"
                     aria-label="Die grid resolution"
                   />
-                  <span className="font-mono text-xs text-[#00D9FF]">{gridSize}×{gridSize}</span>
+                  <span className="type-meta font-mono tabular text-[#EAF2FF]">
+                    {gridSize}×{gridSize}
+                  </span>
                 </div>
               </div>
 
-              <div className="flex justify-center rounded-xl bg-[#050810] p-4 border border-white/10">
+              <div className="flex justify-center rounded-[10px] bg-[#070B14] p-4 border border-white/10">
                 <svg viewBox="0 0 400 400" className="w-full max-w-[380px] aspect-square" aria-label="Wafer die grid">
                   <circle cx="200" cy="200" r="194" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1.5" />
                   {waferMap.gridCodes.map((code, i) => {
@@ -225,35 +231,34 @@ export const WaferMap: React.FC = () => {
                 </svg>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#9FB0C9]">
+              <div className="hairline flex flex-wrap items-center justify-between gap-2 type-meta font-mono text-[#9FB0C9]">
                 <div className="flex items-center gap-3">
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-[#34D399]" /> Pass
+                  <span className="flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#34D399]" /> Pass
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-[#F59E0B]" /> Review
+                  <span className="flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-[2px] bg-[#F59E0B]" /> Review
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-[#EF4444]" /> Fail
+                  <span className="flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rotate-45 bg-[#EF4444]" /> Fail
                   </span>
                 </div>
-                <span>Yield = pass / (pass + review + fail)</span>
+                <span className="text-[#7C8DA6]">Yield = pass / (pass + review + fail)</span>
               </div>
             </div>
 
-            {/* Right: Rule-based cluster + Optional WM-811K card */}
-            <div className="lg:col-span-6 space-y-4">
-              <div className="panel p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="eyebrow">Rule-Based Cluster Classification</span>
-                  <span className="font-mono text-xs text-[#00D9FF] uppercase">{waferMap.cluster.pattern}</span>
+            <div className="lg:col-span-6 flex flex-col gap-3">
+              <div className="panel flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="type-label">Rule-Based Cluster Classification</span>
+                  <span className="type-label text-[#EAF2FF]">{waferMap.cluster.pattern}</span>
                 </div>
-                <p className="text-sm text-[#EAF2FF]">{waferMap.cluster.explanation}</p>
-                <div className="rounded-lg bg-[#0D1422] border border-white/10 p-3 font-mono text-xs space-y-1 text-[#9FB0C9]">
+                <p className="type-body text-[#EAF2FF]">{waferMap.cluster.explanation}</p>
+                <div className="hairline flex flex-col gap-1 type-meta font-mono tabular text-[#9FB0C9]">
                   <div>
-                    <span className="text-[#6B7D99]">Rule fired:</span> {waferMap.cluster.ruleFired}
+                    <span className="text-[#7C8DA6]">Rule fired:</span> {waferMap.cluster.ruleFired}
                   </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                  <div className="flex flex-wrap gap-x-4 gap-y-1">
                     <span>Fail dies: {waferMap.cluster.metrics.failCount}</span>
                     {waferMap.cluster.metrics.rSquared !== undefined && (
                       <span>R²: {waferMap.cluster.metrics.rSquared}</span>
@@ -272,7 +277,7 @@ export const WaferMap: React.FC = () => {
                     )}
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-[11px] text-[#6B7D99]">
+                <div className="hairline grid grid-cols-1 sm:grid-cols-2 gap-2 type-meta text-[#7C8DA6]">
                   {(Object.keys(PATTERN_DESCRIPTIONS) as ClusterPattern[]).map((p) => (
                     <div key={p}>
                       <span className="font-mono text-[#9FB0C9]">{p}:</span> {PATTERN_DESCRIPTIONS[p]}
@@ -281,84 +286,81 @@ export const WaferMap: React.FC = () => {
                 </div>
               </div>
 
-              {/* Optional WM-811K Trained Model Card */}
-              <div className="panel p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="eyebrow">WM-811K Wafer-Map Classifier (Optional)</span>
+              <div className="panel flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="type-label">WM-811K Wafer-Map Classifier (Optional)</span>
                   {prediction ? (
-                    <span className="font-mono text-xs text-[#34D399]">{prediction.model.name}</span>
+                    <span className="type-label text-[#34D399]">{prediction.model.name}</span>
                   ) : (
-                    <span className="font-mono text-[11px] text-[#6B7D99]">Rule-based only</span>
+                    <span className="type-label">Rule-based only</span>
                   )}
                 </div>
 
                 {modelStatus.state !== 'ready' || !prediction ? (
-                  <p className="text-xs text-[#9FB0C9] leading-relaxed">
+                  <p className="type-body">
                     No trained model loaded. The rule-based classifier is running alone. Add{' '}
                     <code className="text-[#EAF2FF]">waferiq-wm811k-weights.json</code> and{' '}
                     <code className="text-[#EAF2FF]">meta.json</code> to{' '}
                     <code className="text-[#EAF2FF]">public/model/</code> to enable the trained model.
                   </p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div className="text-lg font-semibold text-[#EAF2FF]">
+                      <div className="type-section">
                         {prediction.label}{' '}
-                        <span className="font-mono text-sm text-[#00D9FF]">
+                        <span className="font-mono tabular text-[#00D9FF]">
                           ({(prediction.probability * 100).toFixed(1)}%)
                         </span>
                       </div>
-                      <span className="font-mono text-[11px] text-[#6B7D99]">
+                      <span className="type-label">
                         {prediction.model.name} v{prediction.model.version}
                       </span>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="flex flex-col gap-2">
                       {prediction.distribution.map((item) => (
-                        <div key={item.label} className="flex items-center gap-2 text-xs">
+                        <div key={item.label} className="flex items-center gap-2 type-dense">
                           <span className="w-24 font-mono text-[#9FB0C9] truncate">{item.label}</span>
-                          <div className="flex-1 h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                          <div className="flex-1 h-2 rounded-[2px] bg-white/[0.06] overflow-hidden">
                             <div
                               className="h-full bg-[#8B5CF6]"
                               style={{ width: `${Math.min(100, item.p * 100)}%` }}
                             />
                           </div>
-                          <span className="w-12 text-right font-mono text-[#EAF2FF]">
+                          <span className="w-12 text-right font-mono tabular text-[#EAF2FF]">
                             {(item.p * 100).toFixed(1)}%
                           </span>
                         </div>
                       ))}
                     </div>
 
-                    <div className="rounded-lg border border-white/10 bg-[#0D1422] p-3 text-xs space-y-1.5">
-                      <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
+                    <div className="hairline flex flex-col gap-2 type-meta font-mono tabular text-[#9FB0C9]">
+                      <div className="grid grid-cols-2 gap-2">
                         <div>Dataset: WM-811K</div>
                         <div>Input size: 64×64</div>
-                        <div>
-                          Test macro F1: <span className="text-[#00D9FF]">{prediction.model.testMacroF1}</span>
-                        </div>
+                        <div>Test macro F1: {prediction.model.testMacroF1}</div>
                         <div>Test set: {prediction.model.testSize.toLocaleString()} maps</div>
                         <div>Trained on: {prediction.model.trainedOn.toLocaleString()} maps</div>
                       </div>
                       <button
                         type="button"
                         onClick={() => setShowCmModal(true)}
-                        className="btn-secondary !py-1 !px-2.5 text-[11px] mt-1"
+                        className="btn-secondary self-start"
                       >
                         View confusion matrix
                       </button>
                     </div>
 
-                    <p className="text-xs text-[#9FB0C9]">
+                    <p className="type-body">
                       Trained on WM-811K wafer maps. It classifies die maps, not photographs. Macro F1{' '}
                       {prediction.model.testMacroF1} on {prediction.model.testSize.toLocaleString()} held-out maps.
                     </p>
 
                     {disagrees && (
-                      <div className="rounded-lg border border-[#F59E0B]/35 bg-[#F59E0B]/10 p-2.5 text-xs text-[#FDE68A]">
+                      <p className="hairline type-body text-[#F59E0B]">
                         The rule-based classifier reads this as {waferMap.cluster.pattern}; the model reads it as{' '}
                         {prediction.label}.
-                      </div>
+                      </p>
                     )}
                   </div>
                 )}
@@ -366,21 +368,17 @@ export const WaferMap: React.FC = () => {
             </div>
           </div>
 
-          {/* Per-die table */}
-          <div className="panel p-4 space-y-3">
+          {/* Per-die table (collapses to cards <860px) */}
+          <div className="panel flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="eyebrow">Per-Die Table ({filteredDies.length} active dies)</div>
+              <span className="type-label">Per-Die Table ({filteredDies.length} active dies)</span>
               <div className="flex flex-wrap items-center gap-1">
                 {(['all', 'fail', 'review', 'pass'] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
                     onClick={() => setStatusFilter(f)}
-                    className={`rounded-md px-2.5 py-1 font-mono text-[11px] uppercase ${
-                      statusFilter === f
-                        ? 'bg-[#00D9FF] text-[#050911]'
-                        : 'bg-white/[0.04] text-[#9FB0C9]'
-                    }`}
+                    className={`seg-btn uppercase ${statusFilter === f ? 'seg-btn-active' : ''}`}
                   >
                     {f}
                   </button>
@@ -388,46 +386,61 @@ export const WaferMap: React.FC = () => {
               </div>
             </div>
 
-            <div className="max-h-72 overflow-y-auto">
-              <table className="w-full text-left font-mono text-xs">
-                <thead className="border-b border-white/10 text-[11px] text-[#6B7D99] uppercase">
+            <div className="hidden min-[860px]:block max-h-72 overflow-y-auto">
+              <table className="data-table">
+                <thead>
                   <tr>
-                    <th className="py-2 pr-3">Die ID</th>
-                    <th className="py-2 pr-3">Row</th>
-                    <th className="py-2 pr-3">Col</th>
-                    <th className="py-2 pr-3">Status</th>
-                    <th className="py-2 text-right">Findings</th>
+                    <th>Die ID</th>
+                    <th className="text-right">Row</th>
+                    <th className="text-right">Col</th>
+                    <th>Status</th>
+                    <th className="text-right">Findings</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody>
                   {filteredDies.slice(0, 120).map((d) => (
                     <tr key={d.id}>
-                      <td className="py-1.5 pr-3 text-[#EAF2FF]">{d.id}</td>
-                      <td className="py-1.5 pr-3 text-[#9FB0C9]">{d.row}</td>
-                      <td className="py-1.5 pr-3 text-[#9FB0C9]">{d.col}</td>
-                      <td className={`py-1.5 pr-3 uppercase ${statusBadgeClass(d.status)}`}>{d.status}</td>
-                      <td className="py-1.5 text-right text-[#EAF2FF]">{d.findingCount}</td>
+                      <td className="font-mono type-meta text-[#00D9FF]">{d.id}</td>
+                      <td className="text-right font-mono tabular text-[#9FB0C9]">{d.row}</td>
+                      <td className="text-right font-mono tabular text-[#9FB0C9]">{d.col}</td>
+                      <td className={`uppercase font-mono ${statusBadgeClass(d.status)}`}>{d.status}</td>
+                      <td className="text-right font-mono tabular text-[#EAF2FF]">{d.findingCount}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {filteredDies.length > 120 && (
-                <div className="pt-2 font-mono text-[11px] text-[#6B7D99]">
-                  Showing first 120 of {filteredDies.length} dies. Filter by Fail or Review to inspect defects.
-                </div>
-              )}
             </div>
+
+            <div className="min-[860px]:hidden flex flex-col gap-2 max-h-80 overflow-y-auto">
+              {filteredDies.slice(0, 60).map((d) => (
+                <div key={d.id} className="hairline flex flex-col gap-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono type-meta text-[#00D9FF]">{d.id}</span>
+                    <span className={`type-label ${statusBadgeClass(d.status)}`}>{d.status}</span>
+                  </div>
+                  <div className="type-dense font-mono tabular text-[#9FB0C9]">
+                    Row {d.row} · Col {d.col} · {d.findingCount} findings
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {filteredDies.length > 120 && (
+              <p className="type-meta font-mono text-[#7C8DA6]">
+                Showing first 120 of {filteredDies.length} dies. Filter by Fail or Review to inspect defects.
+              </p>
+            )}
           </div>
 
-          <div className="flex flex-wrap gap-3">
-            <Link to="/chip3d" className="btn-secondary text-xs">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3">
+            <Link to="/chip3d" className="btn-secondary">
               Open 3D Chip View
             </Link>
-            <Link to="/repair" className="btn-secondary text-xs">
+            <Link to="/repair" className="btn-secondary">
               Open RepairIQ
             </Link>
           </div>
-        </>
+        </div>
       )}
 
       {showCmModal && (
@@ -436,13 +449,14 @@ export const WaferMap: React.FC = () => {
           role="dialog"
           aria-modal="true"
         >
-          <div className="panel-surface max-w-2xl w-full p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="eyebrow">Held-Out Test Confusion Matrix</div>
+          <div className="panel-raised max-w-2xl w-full flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="type-label">Held-Out Test Confusion Matrix</span>
               <button
                 type="button"
                 onClick={() => setShowCmModal(false)}
-                className="rounded-lg border border-white/10 p-1.5 text-[#EAF2FF]"
+                className="btn-icon"
+                aria-label="Close modal"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -450,7 +464,7 @@ export const WaferMap: React.FC = () => {
             <img
               src="./model/confusion_matrix.png"
               alt="WM-811K test set confusion matrix"
-              className="w-full rounded-lg border border-white/10"
+              className="w-full rounded-[10px] border border-white/10"
             />
           </div>
         </div>

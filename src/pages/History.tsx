@@ -23,54 +23,57 @@ export const History: React.FC = () => {
   }, [history, search, sortBy]);
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 space-y-6">
+    <div className="page-shell">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="eyebrow">Inspection Log</div>
-          <h1 className="text-2xl font-semibold text-[#EAF2FF]">History</h1>
+        <div className="flex flex-col gap-2">
+          <span className="type-label">Inspection Log</span>
+          <h1 className="type-page">History</h1>
         </div>
 
         <button
           type="button"
           onClick={clearHistory}
           disabled={history.length === 0}
-          className="btn-secondary text-xs"
+          className="btn-secondary"
           title={history.length === 0 ? 'History is already empty' : 'Clear stored inspection records'}
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <span className="icon-box" aria-hidden="true">
+            <Trash2 className="h-4 w-4" />
+          </span>
           <span>Clear history</span>
         </button>
       </div>
 
       {!storageAvailable && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3.5 text-xs text-[#FDE68A]"
-        >
-          Browser local storage is unavailable in this environment. History is running in session memory only and
+        <div role="alert" className="error-banner">
+          Browser local storage is unavailable in this environment; history is running in session memory only and
           will not persist across reloads.
         </div>
       )}
 
-      <div className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-[#9FB0C9]">
+      <p className="type-body">
         Persistence keeps up to 8 most recent inspection records (numbers, IDs, and bounding coordinates only).
         Uploaded images are never written to localStorage.
-      </div>
+      </p>
 
-      <div className="panel p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="panel flex flex-wrap items-center justify-between gap-3">
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by inspection ID or filename..."
-          className="w-full sm:w-72 rounded-lg border border-white/15 bg-[#0D1422] px-3 py-1.5 text-xs text-[#EAF2FF] placeholder:text-[#6B7D99]"
+          aria-label="Search history by ID or filename"
+          className="ctrl-input w-full sm:w-72 placeholder:text-[#7C8DA6]"
         />
         <div className="flex items-center gap-2">
-          <span className="eyebrow">Sort</span>
+          <label htmlFor="history-sort" className="type-label">
+            Sort
+          </label>
           <select
+            id="history-sort"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as 'date' | 'findings')}
-            className="rounded-lg border border-white/15 bg-[#0D1422] px-3 py-1.5 text-xs text-[#EAF2FF]"
+            className="ctrl-input"
           >
             <option value="date">Date (newest first)</option>
             <option value="findings">Findings (highest first)</option>
@@ -83,7 +86,7 @@ export const History: React.FC = () => {
           title="No history records match"
           description={
             history.length === 0
-              ? 'History has been cleared. Run a new inspection in AI Inspection or click Reset demo in the header to restore seeded records.'
+              ? 'History has been cleared; run a new inspection or reset demo data to restore seeded records.'
               : 'Clear the search filter to view stored records.'
           }
           actionLabel="Go to AI Inspection"
@@ -91,44 +94,42 @@ export const History: React.FC = () => {
         />
       ) : (
         <>
-          {/* Table for >= 860px */}
-          <div className="hidden min-[860px]:block panel overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/10 bg-[#0D1422] font-mono text-[11px] uppercase text-[#6B7D99]">
+          <div className="hidden min-[860px]:block panel !p-0 overflow-hidden">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">Inspection ID</th>
-                  <th className="px-4 py-3">Image</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Findings</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Report</th>
+                  <th>Inspection ID</th>
+                  <th>Image</th>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th className="text-right">Findings</th>
+                  <th>Status</th>
+                  <th className="text-right">Report</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody>
                 {filtered.map((r) => (
-                  <tr key={r.id} className="hover:bg-white/[0.02]">
-                    <td className="px-4 py-3 font-mono text-[#EAF2FF] whitespace-nowrap">{r.id}</td>
-                    <td className="px-4 py-3 text-[#EAF2FF]">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate max-w-[260px]">{r.name}</span>
+                  <tr key={r.id} className="row-clickable">
+                    <td className="font-mono type-meta text-[#00D9FF] whitespace-nowrap">{r.id}</td>
+                    <td>
+                      <div className="flex items-center gap-2 max-w-[280px]">
+                        <span className="truncate text-[#EAF2FF]" title={r.name}>
+                          {r.name}
+                        </span>
                         {r.sample && <DemoBadge label="Demo sample" />}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-[#9FB0C9] whitespace-nowrap">
+                    <td className="font-mono tabular text-[#9FB0C9] whitespace-nowrap">
                       {formatDateTime(r.ts)}
                     </td>
-                    <td className="px-4 py-3 font-mono text-[#9FB0C9] capitalize">{r.type}</td>
-                    <td className="px-4 py-3 font-mono text-[#EAF2FF]">{r.total}</td>
-                    <td className="px-4 py-3">
+                    <td className="font-mono text-[#9FB0C9] capitalize">{r.type}</td>
+                    <td className="text-right font-mono tabular text-[#EAF2FF]">{r.total}</td>
+                    <td>
                       <StatusBadge status={r.status} />
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <Link
-                        to={`/report/${r.id}`}
-                        className="font-mono text-xs text-[#00D9FF] hover:underline"
-                      >
-                        Open report →
+                    <td className="text-right whitespace-nowrap">
+                      <Link to={`/report/${r.id}`} className="btn-secondary">
+                        Open report
                       </Link>
                     </td>
                   </tr>
@@ -137,28 +138,25 @@ export const History: React.FC = () => {
             </table>
           </div>
 
-          {/* Cards for < 860px */}
-          <div className="min-[860px]:hidden space-y-3">
+          <div className="min-[860px]:hidden flex flex-col gap-3">
             {filtered.map((r) => (
-              <div key={r.id} className="panel p-4 space-y-2.5">
+              <div key={r.id} className="panel flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-[#00D9FF]">{r.id}</span>
+                  <span className="font-mono type-meta text-[#00D9FF]">{r.id}</span>
                   <StatusBadge status={r.status} />
                 </div>
-                <div className="text-sm font-medium text-[#EAF2FF] break-words">{r.name}</div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="type-card break-anywhere">{r.name}</div>
+                <div className="flex flex-wrap items-center gap-2 type-dense font-mono tabular text-[#9FB0C9]">
                   {r.sample && <DemoBadge label="Demo sample" />}
-                  <span className="font-mono text-[11px] text-[#6B7D99] capitalize">{r.type}</span>
-                </div>
-                <div className="flex items-center justify-between pt-1 font-mono text-xs text-[#9FB0C9]">
+                  <span className="capitalize">{r.type}</span>
+                  <span>·</span>
                   <span>{formatDateTime(r.ts)}</span>
+                  <span>·</span>
                   <span>{r.total} findings</span>
                 </div>
-                <div className="pt-1">
-                  <Link to={`/report/${r.id}`} className="btn-secondary w-full text-xs">
-                    Open report
-                  </Link>
-                </div>
+                <Link to={`/report/${r.id}`} className="btn-secondary w-full">
+                  Open report
+                </Link>
               </div>
             ))}
           </div>

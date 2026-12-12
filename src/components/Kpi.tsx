@@ -9,7 +9,7 @@ interface KpiProps {
 
 export const Kpi: React.FC<KpiProps> = ({ label, value, sub, accent = 'default' }) => {
   const colorMap: Record<NonNullable<KpiProps['accent']>, string> = {
-    cyan: 'text-[#00D9FF]',
+    cyan: 'text-[#EAF2FF]',
     violet: 'text-[#8B5CF6]',
     success: 'text-[#34D399]',
     warning: 'text-[#F59E0B]',
@@ -17,12 +17,10 @@ export const Kpi: React.FC<KpiProps> = ({ label, value, sub, accent = 'default' 
     default: 'text-[#EAF2FF]',
   };
   return (
-    <div className="panel px-4 py-3.5">
-      <div className="eyebrow">{label}</div>
-      <div className={`mt-1.5 font-mono text-2xl font-semibold tracking-tight ${colorMap[accent]}`}>
-        {value}
-      </div>
-      {sub && <div className="mt-1 text-xs text-[#6B7D99]">{sub}</div>}
+    <div className="panel flex flex-col gap-1">
+      <div className="type-label">{label}</div>
+      <div className={`type-section font-mono tabular ${colorMap[accent]}`}>{value}</div>
+      {sub && <div className="type-meta text-[#7C8DA6]">{sub}</div>}
     </div>
   );
 };

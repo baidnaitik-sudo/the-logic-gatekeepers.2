@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Box, CheckCircle2, FileText, Play, RefreshCw, Upload, Wrench } from 'lucide-react';
+import { Box, CheckCircle2, FileText, Play, RefreshCw, Upload, Wrench } from 'lucide-react';
 import { DemoBadge, StatusBadge } from '../components/Badge';
 import { DefectList } from '../components/DefectList';
 import { Kpi } from '../components/Kpi';
@@ -52,7 +52,6 @@ export const Studio: React.FC = () => {
   const [progressPct, setProgressPct] = useState(0);
   const [slowRun, setSlowRun] = useState(false);
 
-  // Sync initial active item from seeded/current record
   useEffect(() => {
     if (!activeItem && current) {
       const item: SessionQueueItem = {
@@ -187,15 +186,15 @@ export const Studio: React.FC = () => {
   const activeResult = matchesCurrent ? current.result : null;
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 space-y-6">
+    <div className="page-shell">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="eyebrow">AI Inspection Studio</div>
-          <h1 className="text-2xl font-semibold text-[#EAF2FF]">Surface Defect Workstation</h1>
+        <div className="flex flex-col gap-2">
+          <span className="type-label">AI Inspection Studio</span>
+          <h1 className="type-page">Surface Defect Workstation</h1>
         </div>
         {current && (
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-[#9FB0C9]">Active ID: {current.id}</span>
+            <span className="type-meta font-mono tabular text-[#9FB0C9]">Active ID: {current.id}</span>
             {current.sample && <DemoBadge label="Demo sample" />}
             <StatusBadge status={current.result.status} />
           </div>
@@ -203,22 +202,18 @@ export const Studio: React.FC = () => {
       </div>
 
       {errorMsg && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3.5 flex items-start gap-3 text-sm text-[#FCA5A5]"
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#EF4444]" />
-          <div>{errorMsg}</div>
+        <div role="alert" className="error-banner break-anywhere">
+          {errorMsg}
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Controls */}
-        <div className="lg:col-span-4 space-y-4">
-          <div className="panel p-4 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="eyebrow">1. Capture Input</span>
-              <span className="font-mono text-[11px] text-[#6B7D99]">JPG / PNG ≤ 12 MB</span>
+        <div className="lg:col-span-4 flex flex-col gap-3">
+          <div className="panel flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="type-label">1. Capture Input</span>
+              <span className="type-label">JPG / PNG ≤ 12 MB</span>
             </div>
 
             <div
@@ -232,15 +227,19 @@ export const Studio: React.FC = () => {
                 setDragOver(false);
                 handleFiles(e.dataTransfer.files);
               }}
-              className={`rounded-xl border border-dashed p-5 text-center transition ${
+              className={`rounded-[10px] border border-dashed p-4 flex flex-col items-start gap-2 transition ${
                 dragOver
                   ? 'border-[#00D9FF] bg-[#00D9FF]/10'
-                  : 'border-white/15 bg-white/[0.02] hover:border-white/25'
+                  : 'border-white/15 bg-white/[0.02]'
               }`}
             >
-              <Upload className="mx-auto h-6 w-6 text-[#00D9FF]" />
-              <p className="mt-2 text-xs text-[#EAF2FF]">Drag and drop wafer or chip capture</p>
-              <p className="mt-0.5 text-[11px] text-[#6B7D99]">Downscaled to max 1000 px on inspection</p>
+              <div className="flex items-center gap-2">
+                <span className="icon-box text-[#9FB0C9]" aria-hidden="true">
+                  <Upload className="h-4 w-4" />
+                </span>
+                <span className="type-body text-[#EAF2FF]">Drag and drop wafer or chip capture</span>
+              </div>
+              <p className="type-meta text-[#7C8DA6]">Downscaled to max 1000 px on inspection.</p>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -254,36 +253,39 @@ export const Studio: React.FC = () => {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="btn-secondary mt-3 text-xs"
+                className="btn-secondary"
               >
                 {activeItem ? 'Replace image' : 'Browse file'}
               </button>
             </div>
 
-            <div>
-              <div className="eyebrow mb-2">Bundled Samples (Offline)</div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {SAMPLE_SPECS.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => loadSample(s.id)}
-                    className={`rounded-lg border px-2.5 py-2 text-left text-xs transition ${
-                      activeItem?.key === `sample-${s.id}`
-                        ? 'border-[#00D9FF]/60 bg-[#00D9FF]/12 text-[#EAF2FF]'
-                        : 'border-white/10 bg-white/[0.03] text-[#9FB0C9] hover:text-[#EAF2FF]'
-                    }`}
-                  >
-                    <div className="font-medium truncate">{s.shortLabel}</div>
-                    <div className="font-mono text-[10px] text-[#6B7D99]">{s.type}</div>
-                  </button>
-                ))}
+            <div className="hairline flex flex-col gap-2">
+              <span className="type-label">Bundled Samples (Offline)</span>
+              <div className="grid grid-cols-2 gap-2">
+                {SAMPLE_SPECS.map((s) => {
+                  const selected = activeItem?.key === `sample-${s.id}`;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => loadSample(s.id)}
+                      className={`card-clickable flex flex-col gap-1 text-left ${
+                        selected ? 'card-clickable-active' : ''
+                      }`}
+                    >
+                      <span className="type-dense font-medium text-[#EAF2FF] truncate w-full">
+                        {s.shortLabel}
+                      </span>
+                      <span className="type-label">{s.type}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {queue.length > 0 && (
-              <div>
-                <div className="eyebrow mb-2">Session Queue ({queue.length}/6)</div>
+              <div className="hairline flex flex-col gap-2">
+                <span className="type-label">Session Queue ({queue.length}/6)</span>
                 <div className="flex flex-wrap gap-2">
                   {queue.map((item) => {
                     const selected = activeItem?.key === item.key;
@@ -296,21 +298,19 @@ export const Studio: React.FC = () => {
                           setInspectionType(item.type);
                           setSelectedDefectIdx(null);
                         }}
-                        className={`flex items-center gap-2 rounded-lg border p-1.5 text-left transition ${
-                          selected
-                            ? 'border-[#00D9FF] bg-[#00D9FF]/10'
-                            : 'border-white/10 bg-white/[0.02] hover:border-white/25'
+                        className={`card-clickable flex items-center gap-2 text-left !p-2 ${
+                          selected ? 'card-clickable-active' : ''
                         }`}
                         title={item.name}
                       >
                         <img
                           src={item.sourceUrl}
                           alt={item.name}
-                          className="h-9 w-9 rounded object-cover border border-white/10"
+                          className="h-9 w-9 rounded-[6px] object-cover border border-white/10 shrink-0"
                         />
-                        <div className="max-w-[100px]">
-                          <div className="truncate text-[11px] font-medium text-[#EAF2FF]">{item.name}</div>
-                          <div className="font-mono text-[10px] text-[#6B7D99]">{formatBytes(item.size)}</div>
+                        <div className="flex flex-col gap-1 max-w-[110px]">
+                          <span className="type-meta font-medium text-[#EAF2FF] truncate">{item.name}</span>
+                          <span className="type-label tabular">{formatBytes(item.size)}</span>
                         </div>
                       </button>
                     );
@@ -320,26 +320,26 @@ export const Studio: React.FC = () => {
             )}
           </div>
 
-          <div className="panel p-4 space-y-4">
-            <div className="eyebrow">2. Inspection Parameters</div>
+          <div className="panel flex flex-col gap-4">
+            <span className="type-label">2. Inspection Parameters</span>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs text-[#9FB0C9]" htmlFor="insp-type">
+            <div className="flex flex-col gap-1">
+              <label className="type-body text-[#9FB0C9]" htmlFor="insp-type">
                 Inspection type
               </label>
               <select
                 id="insp-type"
                 value={inspectionType}
                 onChange={(e) => setInspectionType(e.target.value as 'wafer' | 'component')}
-                className="w-full rounded-lg border border-white/15 bg-[#0D1422] px-3 py-2 text-xs text-[#EAF2FF]"
+                className="ctrl-input w-full"
               >
                 <option value="wafer">Semiconductor wafer</option>
                 <option value="component">Electronic component</option>
               </select>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs text-[#9FB0C9]" htmlFor="det-mode">
+            <div className="flex flex-col gap-1">
+              <label className="type-body text-[#9FB0C9]" htmlFor="det-mode">
                 Detection mode
               </label>
               <select
@@ -347,22 +347,25 @@ export const Studio: React.FC = () => {
                 value={detectorMode}
                 disabled
                 title="Only the classical CV surface detector is active in this build; a trained surface model can be plugged behind the same analyse() contract."
-                className="w-full rounded-lg border border-white/10 bg-[#0D1422] px-3 py-2 text-xs text-[#9FB0C9] opacity-80"
+                className="ctrl-input w-full"
               >
                 <option value="cv-v1">Classical CV v1.0 (Adaptive residual)</option>
               </select>
-              <p className="text-[11px] text-[#6B7D99]">
+              <p className="type-meta text-[#7C8DA6]">
                 Single classical CV detector in this build (no trained surface weights).
               </p>
             </div>
 
-            <div className="space-y-3 border-t border-white/10 pt-3">
-              <div>
-                <div className="flex justify-between text-xs mb-1">
-                  <span className="text-[#9FB0C9]">Z-threshold</span>
-                  <span className="font-mono text-[#00D9FF]">{zThreshold.toFixed(1)}σ</span>
+            <div className="hairline flex flex-col gap-3">
+              <div className="flex flex-col gap-1">
+                <div className="flex justify-between type-body">
+                  <label htmlFor="z-thresh-slider" className="text-[#9FB0C9]">
+                    Z-threshold
+                  </label>
+                  <span className="font-mono tabular text-[#EAF2FF]">{zThreshold.toFixed(1)}σ</span>
                 </div>
                 <input
+                  id="z-thresh-slider"
                   type="range"
                   min={2.6}
                   max={6.5}
@@ -374,8 +377,8 @@ export const Studio: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] text-[#9FB0C9] mb-1" htmlFor="close-rad">
+                <div className="flex flex-col gap-1">
+                  <label className="type-meta text-[#9FB0C9]" htmlFor="close-rad">
                     Close radius (px)
                   </label>
                   <input
@@ -385,18 +388,18 @@ export const Studio: React.FC = () => {
                     max={6}
                     value={closeRadius}
                     onChange={(e) => setCloseRadius(Math.max(1, Math.min(6, Number(e.target.value) || 3)))}
-                    className="w-full rounded-lg border border-white/15 bg-[#0D1422] px-2.5 py-1.5 font-mono text-xs text-[#EAF2FF]"
+                    className="ctrl-input w-full font-mono tabular"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] text-[#9FB0C9] mb-1" htmlFor="min-area">
+                <div className="flex flex-col gap-1">
+                  <label className="type-meta text-[#9FB0C9]" htmlFor="min-area">
                     Min area factor
                   </label>
                   <select
                     id="min-area"
                     value={minAreaFactor}
                     onChange={(e) => setMinAreaFactor(Number(e.target.value))}
-                    className="w-full rounded-lg border border-white/15 bg-[#0D1422] px-2 py-1.5 font-mono text-xs text-[#EAF2FF]"
+                    className="ctrl-input w-full font-mono tabular"
                   >
                     <option value={0.00002}>0.00002</option>
                     <option value={0.00004}>0.00004 (default)</option>
@@ -410,37 +413,39 @@ export const Studio: React.FC = () => {
               type="button"
               onClick={() => void runInspection()}
               disabled={!activeItem || running}
+              title={!activeItem ? 'Load a sample or upload an image first' : 'Run surface defect pipeline'}
               className="btn-primary w-full"
             >
-              {running ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+              <span className="icon-box" aria-hidden="true">
+                {running ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+              </span>
               <span>{running ? 'Running inspection...' : 'Start inspection'}</span>
             </button>
 
             {(running || slowRun) && (
-              <div className="space-y-2 rounded-xl border border-white/10 bg-[#0D1422] p-3">
-                <div className="flex justify-between font-mono text-[11px]">
+              <div className="hairline flex flex-col gap-2">
+                <div className="flex justify-between type-meta font-mono tabular">
                   <span className="text-[#00D9FF]">{STAGES[stageIdx]}</span>
                   <span className="text-[#9FB0C9]">{progressPct}%</span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full bg-[#00D9FF] transition-all"
-                    style={{ width: `${progressPct}%` }}
-                  />
+                <div className="h-1.5 w-full rounded-[6px] bg-white/10 overflow-hidden">
+                  <div className="h-full bg-[#00D9FF]" style={{ width: `${progressPct}%` }} />
                 </div>
-                <ul className="space-y-1 pt-1">
+                <ul className="flex flex-col gap-1">
                   {STAGES.map((s, idx) => (
                     <li
                       key={s}
-                      className={`flex items-center gap-2 font-mono text-[11px] ${
+                      className={`flex items-center gap-2 type-meta font-mono ${
                         idx < stageIdx
                           ? 'text-[#34D399]'
                           : idx === stageIdx
                           ? 'text-[#EAF2FF]'
-                          : 'text-[#6B7D99]'
+                          : 'text-[#7C8DA6]'
                       }`}
                     >
-                      <CheckCircle2 className="h-3 w-3 shrink-0" />
+                      <span className="icon-box" aria-hidden="true">
+                        <CheckCircle2 className="h-4 w-4" />
+                      </span>
                       <span>{s}</span>
                     </li>
                   ))}
@@ -451,19 +456,26 @@ export const Studio: React.FC = () => {
         </div>
 
         {/* Center + Right: Viewer & Results */}
-        <div className="lg:col-span-8 space-y-4">
-          <Viewer
-            sourceUrl={activeItem?.sourceUrl ?? null}
-            result={activeResult}
-            mode={viewerMode}
-            onModeChange={setViewerMode}
-            selectedDefectIdx={selectedDefectIdx}
-          />
+        <div className="lg:col-span-8 flex flex-col gap-4">
+          {running && !activeResult ? (
+            <div className="panel flex min-h-[420px] flex-col gap-3">
+              <div className="skeleton-fill h-9 w-64" />
+              <div className="skeleton-fill flex-1 w-full" />
+            </div>
+          ) : (
+            <Viewer
+              sourceUrl={activeItem?.sourceUrl ?? null}
+              result={activeResult}
+              mode={viewerMode}
+              onModeChange={setViewerMode}
+              selectedDefectIdx={selectedDefectIdx}
+            />
+          )}
 
           {activeResult ? (
-            <>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Kpi label="Total findings" value={activeResult.total} accent="cyan" />
+            <div className="flex flex-col gap-4">
+              <div className="card-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+                <Kpi label="Total findings" value={activeResult.total} />
                 <Kpi
                   label="Status"
                   value={activeResult.status.toUpperCase()}
@@ -475,11 +487,7 @@ export const Studio: React.FC = () => {
                       : 'success'
                   }
                 />
-                <Kpi
-                  label="Area flagged"
-                  value={formatPercent(activeResult.totalCoverage, 3)}
-                  accent="violet"
-                />
+                <Kpi label="Area flagged" value={formatPercent(activeResult.totalCoverage, 3)} />
                 <Kpi
                   label="Analysis time"
                   value={formatMs(activeResult.timing.total)}
@@ -487,13 +495,13 @@ export const Studio: React.FC = () => {
                 />
               </div>
 
-              <div className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-2.5 text-xs text-[#9FB0C9]">
+              <p className="type-meta text-[#7C8DA6] max-w-[65ch]">
                 Image classification does not establish the electrical or functional condition of a chip, and a
                 clean result is not a certified pass. No accuracy figure is claimed.
-              </div>
+              </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                <div className="md:col-span-7 panel p-4">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+                <div className="md:col-span-7 panel">
                   <DefectList
                     defects={activeResult.defects}
                     selectedIdx={selectedDefectIdx}
@@ -504,49 +512,55 @@ export const Studio: React.FC = () => {
                   />
                 </div>
 
-                <div className="md:col-span-5 space-y-4">
-                  <div className="panel p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="eyebrow">Capture Quality</span>
-                      <span className="font-mono text-xs text-[#00D9FF]">{activeResult.quality.verdict}</span>
+                <div className="md:col-span-5 flex flex-col gap-3">
+                  <div className="panel flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="type-label">Capture Quality</span>
+                      <span className="type-meta font-mono text-[#EAF2FF]">{activeResult.quality.verdict}</span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 font-mono text-xs">
-                      <div className="rounded-lg bg-white/[0.03] p-2.5">
-                        <div className="text-[10px] text-[#6B7D99]">BRIGHTNESS</div>
-                        <div className="mt-1 text-[#EAF2FF]">{activeResult.quality.brightness}</div>
+                    <div className="hairline grid grid-cols-3 gap-2 font-mono tabular">
+                      <div className="flex flex-col gap-1">
+                        <span className="type-label">Brightness</span>
+                        <span className="type-dense text-[#EAF2FF]">{activeResult.quality.brightness}</span>
                       </div>
-                      <div className="rounded-lg bg-white/[0.03] p-2.5">
-                        <div className="text-[10px] text-[#6B7D99]">CONTRAST</div>
-                        <div className="mt-1 text-[#EAF2FF]">{activeResult.quality.contrast}</div>
+                      <div className="flex flex-col gap-1">
+                        <span className="type-label">Contrast</span>
+                        <span className="type-dense text-[#EAF2FF]">{activeResult.quality.contrast}</span>
                       </div>
-                      <div className="rounded-lg bg-white/[0.03] p-2.5">
-                        <div className="text-[10px] text-[#6B7D99]">FOCUS</div>
-                        <div className="mt-1 text-[#EAF2FF]">{activeResult.quality.sharpness}</div>
+                      <div className="flex flex-col gap-1">
+                        <span className="type-label">Focus</span>
+                        <span className="type-dense text-[#EAF2FF]">{activeResult.quality.sharpness}</span>
                       </div>
                     </div>
-                    <div className="font-mono text-[11px] text-[#6B7D99]">
+                    <div className="hairline type-meta font-mono tabular text-[#7C8DA6]">
                       Stages: pre {activeResult.timing.preprocess}ms · det {activeResult.timing.detect}ms · cls{' '}
                       {activeResult.timing.classify}ms · hm {activeResult.timing.heatmap}ms
                     </div>
                   </div>
 
                   {current && (
-                    <div className="panel p-4 space-y-2.5">
-                      <div className="eyebrow">Follow This Inspection</div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <Link to={`/report/${current.id}`} className="btn-secondary text-xs">
-                          <FileText className="h-3.5 w-3.5" />
+                    <div className="panel flex flex-col gap-3">
+                      <span className="type-label">Follow This Inspection</span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <Link to={`/report/${current.id}`} className="btn-secondary">
+                          <span className="icon-box" aria-hidden="true">
+                            <FileText className="h-4 w-4" />
+                          </span>
                           <span>Inspection report</span>
                         </Link>
-                        <Link to="/chip3d" className="btn-secondary text-xs">
-                          <Box className="h-3.5 w-3.5" />
+                        <Link to="/chip3d" className="btn-secondary">
+                          <span className="icon-box" aria-hidden="true">
+                            <Box className="h-4 w-4" />
+                          </span>
                           <span>3D chip view</span>
                         </Link>
-                        <Link to="/repair" className="btn-secondary text-xs">
-                          <Wrench className="h-3.5 w-3.5" />
+                        <Link to="/repair" className="btn-secondary">
+                          <span className="icon-box" aria-hidden="true">
+                            <Wrench className="h-4 w-4" />
+                          </span>
                           <span>RepairIQ assessment</span>
                         </Link>
-                        <Link to="/reports" className="btn-secondary text-xs">
+                        <Link to="/reports" className="btn-secondary">
                           <span>All reports</span>
                         </Link>
                       </div>
@@ -554,12 +568,12 @@ export const Studio: React.FC = () => {
                   )}
                 </div>
               </div>
-            </>
+            </div>
           ) : (
-            <div className="panel p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div>
-                <div className="eyebrow">Ready to Analyse</div>
-                <p className="mt-1 text-sm text-[#9FB0C9]">
+            <div className="panel flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex flex-col gap-1">
+                <span className="type-label">Ready to Analyse</span>
+                <p className="type-body">
                   {activeItem
                     ? `"${activeItem.name}" is loaded in the viewer. Press Start inspection to compute overlays and metrics.`
                     : 'Upload an image or pick a bundled sample to begin.'}

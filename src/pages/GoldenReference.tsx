@@ -20,6 +20,7 @@ export const GoldenReference: React.FC = () => {
   const diffCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [sigmaFactor, setSigmaFactor] = useState<number>(current?.golden?.sigmaFactor ?? 4.0);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [errorNote, setErrorNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const golden = current?.golden ?? null;
@@ -62,12 +63,13 @@ export const GoldenReference: React.FC = () => {
   const handleUploadReference = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const file = files[0];
+    setErrorNote(null);
     if (!/\.(jpe?g|png)$/i.test(file.name) && !['image/jpeg', 'image/png'].includes(file.type)) {
-      setStatusNote(`File "${file.name}" is not JPG or PNG.`);
+      setErrorNote(`File "${file.name}" is not JPG or PNG.`);
       return;
     }
     if (file.size > 12 * 1024 * 1024) {
-      setStatusNote(`File "${file.name}" exceeds 12 MB.`);
+      setErrorNote(`File "${file.name}" exceeds 12 MB.`);
       return;
     }
     const reader = new FileReader();
@@ -88,6 +90,7 @@ export const GoldenReference: React.FC = () => {
   const handleUseCurrentAsRef = async () => {
     if (!current) return;
     setBusy(true);
+    setErrorNote(null);
     try {
       await setGoldenReference(current.sourceUrl);
       setStatusNote(`Set "${current.name}" as the golden reference.`);
@@ -98,6 +101,7 @@ export const GoldenReference: React.FC = () => {
 
   const handleRevertBundled = async () => {
     setBusy(true);
+    setErrorNote(null);
     try {
       await setGoldenReference(null);
       setStatusNote('Reverted to the bundled known-good reference wafer.');
@@ -117,33 +121,39 @@ export const GoldenReference: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 space-y-6">
+    <div className="page-shell">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="eyebrow">Die-to-Golden Comparison</div>
-          <h1 className="text-2xl font-semibold text-[#EAF2FF]">Golden Reference</h1>
+        <div className="flex flex-col gap-2">
+          <span className="type-label">Die-to-Golden Comparison</span>
+          <h1 className="type-page">Golden Reference</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!customGoldenRefUrl && <DemoBadge label="Bundled reference active" />}
-          {current && <span className="font-mono text-xs text-[#9FB0C9]">Inspection: {current.id}</span>}
+          {current && <span className="type-meta font-mono tabular text-[#9FB0C9]">Inspection: {current.id}</span>}
         </div>
       </div>
 
-      <div className="panel-surface p-4 text-sm text-[#9FB0C9] leading-relaxed">
-        <strong className="text-[#EAF2FF]">Die-to-golden comparison.</strong> A production method: compare
-        this die against a known-good reference and look at what differs. It is only valid when the reference
-        is the same design, from the same process and captured with the same optics. Registration error,
-        lighting drift and focus differences all show up as false deviations.
+      <div className="panel flex flex-col gap-2">
+        <p className="type-body">
+          <strong className="text-[#EAF2FF] font-semibold">Die-to-golden comparison.</strong> A production method:
+          compare this die against a known-good reference and look at what differs. It is only valid when the
+          reference is the same design, from the same process and captured with the same optics. Registration
+          error, lighting drift and focus differences all show up as false deviations.
+        </p>
       </div>
 
-      {statusNote && (
-        <div className="rounded-xl border border-[#00D9FF]/35 bg-[#00D9FF]/10 px-4 py-2.5 text-xs text-[#EAF2FF]">
-          {statusNote}
+      {errorNote && (
+        <div role="alert" className="error-banner break-anywhere">
+          {errorNote}
         </div>
       )}
 
-      <div className="panel p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      {statusNote && (
+        <p className="type-body font-mono text-[#EAF2FF] break-anywhere">{statusNote}</p>
+      )}
+
+      <div className="panel flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
           <input
             ref={fileInputRef}
             type="file"
@@ -158,9 +168,12 @@ export const GoldenReference: React.FC = () => {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={busy}
-            className="btn-secondary text-xs"
+            title="Choose a JPG or PNG reference capture"
+            className="btn-secondary"
           >
-            <Upload className="h-3.5 w-3.5" />
+            <span className="icon-box" aria-hidden="true">
+              <Upload className="h-4 w-4" />
+            </span>
             <span>Upload reference image</span>
           </button>
           {current && (
@@ -168,7 +181,8 @@ export const GoldenReference: React.FC = () => {
               type="button"
               onClick={() => void handleUseCurrentAsRef()}
               disabled={busy}
-              className="btn-secondary text-xs"
+              title="Store the current capture as the reference"
+              className="btn-secondary"
             >
               Set current image as reference
             </button>
@@ -178,17 +192,23 @@ export const GoldenReference: React.FC = () => {
               type="button"
               onClick={() => void handleRevertBundled()}
               disabled={busy}
-              className="btn-secondary text-xs"
+              title="Revert to the bundled known-good wafer"
+              className="btn-secondary"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="icon-box" aria-hidden="true">
+                <RotateCcw className="h-4 w-4" />
+              </span>
               <span>Use bundled reference</span>
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-3 min-w-[230px]">
-          <span className="eyebrow shrink-0">MAD Threshold</span>
+        <div className="flex items-center gap-3 w-full sm:w-auto">
+          <label htmlFor="mad-sigma-range" className="type-label shrink-0">
+            MAD Threshold
+          </label>
           <input
+            id="mad-sigma-range"
             type="range"
             min={2.5}
             max={6.5}
@@ -198,33 +218,38 @@ export const GoldenReference: React.FC = () => {
             className="w-28 accent-[#00D9FF]"
             aria-label="Golden deviation sigma multiplier"
           />
-          <span className="font-mono text-xs text-[#00D9FF] w-10">{sigmaFactor.toFixed(1)}σ</span>
+          <span className="type-meta font-mono tabular text-[#EAF2FF] w-10 text-right">
+            {sigmaFactor.toFixed(1)}σ
+          </span>
         </div>
       </div>
 
       {!current ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 panel p-4 space-y-2">
-            <div className="eyebrow">Known-Good Reference</div>
-            <img src={activeGoldenRefUrl} alt="Golden reference wafer" className="w-full rounded-lg border border-white/10" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+          <div className="lg:col-span-5 panel flex flex-col gap-3">
+            <span className="type-label">Known-Good Reference</span>
+            <img
+              src={activeGoldenRefUrl}
+              alt="Golden reference wafer"
+              className="w-full rounded-[10px] border border-white/10"
+            />
           </div>
           <div className="lg:col-span-7">
             <EmptyState
               title="No active inspection to compare"
-              description="The bundled golden reference is loaded, but no inspection capture is active. Open AI Inspection to run an image first."
+              description="The bundled golden reference is loaded, but no inspection capture is active."
               actionLabel="Go to AI Inspection"
               actionTo="/inspect"
             />
           </div>
         </div>
       ) : (
-        <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="section-stack">
+          <div className="card-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
             <Kpi label="Deviations found" value={golden?.count ?? 0} accent="warning" />
             <Kpi
               label="Area deviating"
               value={golden ? formatPercent(golden.deviationAreaPct, 3) : '0.000%'}
-              accent="cyan"
             />
             <Kpi
               label="Adaptive threshold"
@@ -235,19 +260,18 @@ export const GoldenReference: React.FC = () => {
               label="Detector findings (separate)"
               value={current.result.total}
               sub="Not merged with golden diff"
-              accent="violet"
             />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="panel p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">Known-good reference</span>
-                <span className="font-mono text-[11px] text-[#6B7D99]">
+          <div className="card-grid grid-cols-1 lg:grid-cols-2">
+            <div className="panel flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="type-label">Known-good reference</span>
+                <span className="type-meta font-mono text-[#7C8DA6]">
                   {customGoldenRefUrl ? 'Custom saved reference' : 'Bundled golden wafer'}
                 </span>
               </div>
-              <div className="rounded-xl overflow-hidden border border-white/10 bg-[#050810]">
+              <div className="rounded-[10px] overflow-hidden border border-white/10 bg-[#070B14]">
                 <img
                   src={activeGoldenRefUrl}
                   alt="Known-good reference"
@@ -256,68 +280,68 @@ export const GoldenReference: React.FC = () => {
               </div>
             </div>
 
-            <div className="panel p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">Diff heatmap &amp; deviation boxes</span>
-                <span className="font-mono text-[11px] text-[#6B7D99]">
+            <div className="panel-raised flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="type-label">Diff heatmap &amp; deviation boxes</span>
+                <span className="type-meta font-mono tabular text-[#7C8DA6]">
                   {golden ? `${golden.width}×${golden.height} px` : ''}
                 </span>
               </div>
-              <div className="rounded-xl overflow-hidden border border-white/10 bg-[#050810] flex items-center justify-center">
+              <div className="rounded-[10px] overflow-hidden border border-white/10 bg-[#070B14] flex items-center justify-center">
                 <canvas ref={diffCanvasRef} className="max-h-[420px] max-w-full" />
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 panel p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="eyebrow">Golden Deviations ({golden?.deviations.length ?? 0} shown)</span>
-                <span className="font-mono text-[11px] text-[#6B7D99]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+            <div className="lg:col-span-7 panel flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="type-label">Golden Deviations ({golden?.deviations.length ?? 0} shown)</span>
+                <span className="type-meta font-mono text-[#7C8DA6]">
                   Kept separate from CV detector findings
                 </span>
               </div>
               {!golden || golden.deviations.length === 0 ? (
-                <p className="text-sm text-[#9FB0C9]">
+                <p className="type-body">
                   No pixel deviations exceeded the adaptive MAD threshold ({golden?.threshold ?? '—'} DN) inside
                   the shared masked region.
                 </p>
               ) : (
-                <div className="space-y-2">
+                <div className="flex flex-col">
                   {golden.deviations.map((d) => (
                     <div
                       key={d.id}
-                      className="rounded-xl border border-[#F59E0B]/25 bg-white/[0.02] p-3 flex flex-wrap items-center justify-between gap-2"
+                      className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] py-3 type-dense font-mono tabular"
                     >
-                      <div className="font-mono text-xs text-[#F59E0B]">Deviation D{d.id}</div>
-                      <div className="font-mono text-xs text-[#9FB0C9]">
-                        Loc ({Math.round(d.centroid.x)}, {Math.round(d.centroid.y)}) · {d.bbox.w}×{d.bbox.h} px
-                      </div>
-                      <div className="font-mono text-xs text-[#EAF2FF]">
-                        Area {d.area} px ({formatPercent(d.areaShare, 3)}) · Mean diff {d.meanDiff.toFixed(1)}
-                      </div>
+                      <span className="text-[#F59E0B]">Deviation D{d.id}</span>
+                      <span className="text-[#9FB0C9]">
+                        ({Math.round(d.centroid.x)}, {Math.round(d.centroid.y)}) · {d.bbox.w}×{d.bbox.h} px
+                      </span>
+                      <span className="text-[#EAF2FF]">
+                        {d.area} px ({formatPercent(d.areaShare, 3)}) · Δ {d.meanDiff.toFixed(1)}
+                      </span>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            <div className="lg:col-span-5 panel p-4 space-y-2.5">
-              <div className="eyebrow">Known Limits of Die-to-Golden</div>
-              <ul className="space-y-1.5 text-xs text-[#9FB0C9] list-disc pl-4">
+            <div className="lg:col-span-5 panel flex flex-col gap-3">
+              <span className="type-label">Known Limits of Die-to-Golden</span>
+              <ul className="flex flex-col gap-2 type-body list-disc pl-4">
                 <li>Registration or rotation offset between the two captures creates false edge differences.</li>
                 <li>Lighting and focus drift alter local contrast even after gain/offset normalisation.</li>
                 <li>Comparing a different die revision or product design invalidates pixel subtraction.</li>
                 <li>Intentional process changes (different film thickness or reticle layer) register as deviations.</li>
               </ul>
-              <div className="pt-2">
-                <Link to="/inspect" className="font-mono text-xs text-[#00D9FF] hover:underline">
-                  Return to AI Inspection Studio →
+              <div className="hairline">
+                <Link to="/inspect" className="btn-secondary">
+                  Return to AI Inspection Studio
                 </Link>
               </div>
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   );

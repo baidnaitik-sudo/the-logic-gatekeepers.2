@@ -42,67 +42,63 @@ export const Home: React.FC = () => {
   const classes = [
     {
       name: 'Scratch',
-      color: 'text-[#00D9FF] border-[#00D9FF]/30',
       summary: 'High-elongation linear abrasion with consistent polarity across silicon or passivation.',
     },
     {
       name: 'Crack',
-      color: 'text-[#EF4444] border-[#EF4444]/30',
       summary: 'Low-fill, branching or high-aspect fracture signature that risks propagation under stress.',
     },
     {
       name: 'Contamination',
-      color: 'text-[#F59E0B] border-[#F59E0B]/30',
       summary: 'Compact particulate, residue spot, or cluster sitting on the inspected surface.',
     },
     {
       name: 'Irregular pattern',
-      color: 'text-[#8B5CF6] border-[#8B5CF6]/30',
       summary: 'Local pattern distortion, misregistration, or contrast deviation that does not fit compact spots.',
     },
   ];
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-8 space-y-10">
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <div className="lg:col-span-7 space-y-5">
+    <div className="page-shell">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="eyebrow">WAFERIQ · PS-01 Semiconductor Inspection</span>
+            <span className="type-label">WAFERIQ · PS-01 Semiconductor Inspection</span>
             {allDemo && <DemoBadge label="Demo data seeded" />}
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#EAF2FF] leading-tight">
-            Every microscopic defect matters.
-          </h1>
+          <h1 className="type-hero">Every microscopic defect matters.</h1>
 
-          <p className="text-sm sm:text-base text-[#9FB0C9] max-w-2xl leading-relaxed">
+          <p className="type-lead">
             AI-powered semiconductor inspection that detects, classifies and visualises defects in wafer and
             component images, with the overlay drawn from the pixels you give it.
           </p>
 
-          <p className="font-mono text-xs text-[#00D9FF]">
+          <p className="type-meta font-mono text-[#9FB0C9]">
             See Beyond the Visible. Detect What Others Miss.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
             <Link to="/inspect" className="btn-primary">
               <span>Get started</span>
-              <ArrowRight className="h-4 w-4" />
+              <span className="icon-box" aria-hidden="true">
+                <ArrowRight className="h-4 w-4" />
+              </span>
             </Link>
             <Link to="/how" className="btn-secondary">
               Explore the technology
             </Link>
           </div>
 
-          <p className="text-xs text-[#6B7D99] max-w-xl">
+          <p className="type-meta text-[#7C8DA6] max-w-[65ch]">
             No accuracy figure is claimed for the classical computer-vision detector. Surface image
             classification does not verify electrical or functional chip operation.
           </p>
         </div>
 
         <div className="lg:col-span-5">
-          <div className="panel-surface relative overflow-hidden p-3">
-            <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#070B14]">
+          <div className="panel-raised flex flex-col gap-3">
+            <div className="relative overflow-hidden rounded-[10px] border border-white/10 bg-[#070B14]">
               <img
                 src={waferHeroUrl}
                 alt="Processed silicon wafer surface capture"
@@ -110,77 +106,76 @@ export const Home: React.FC = () => {
               />
               <div
                 aria-hidden="true"
-                className="scan-line pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-[#00D9FF] shadow-[0_0_12px_#00D9FF]"
+                className="scan-line pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-[#00D9FF]"
               />
-              <div className="absolute bottom-2.5 left-2.5 rounded-md border border-white/15 bg-[#070B14]/85 px-2.5 py-1 font-mono text-[11px] text-[#EAF2FF]">
-                BUNDLED WAFER CAPTURE · 1000×1000
-              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 type-label">
+              <span>Bundled wafer capture</span>
+              <span className="tabular">1000×1000</span>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="space-y-2">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Kpi label="Inspections run" value={totalInspections} accent="cyan" />
+      <section className="section-stack">
+        <div className="card-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+          <Kpi label="Inspections run" value={totalInspections} />
           <Kpi label="Findings" value={totalFindings} accent="warning" />
-          <Kpi label="Defect classes" value={4} accent="violet" />
-          <Kpi label="Last analysis time" value={lastAnalysisMs} accent="success" />
+          <Kpi label="Defect classes" value={4} />
+          <Kpi label="Last analysis time" value={lastAnalysisMs} />
         </div>
-        <p className="font-mono text-[11px] text-[#6B7D99]">
+        <p className="type-meta font-mono text-[#7C8DA6]">
           Inspections run, total findings, and last analysis time are read directly from the active session and
           local history records (currently {allDemo ? 'seeded demo records' : `${totalInspections} stored records`}).
         </p>
       </section>
 
-      <section className="space-y-4">
-        <div className="eyebrow">Inspection Pipeline Capabilities</div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <section className="section-stack">
+        <h2 className="type-section">Inspection Pipeline Capabilities</h2>
+        <div className="card-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {capabilities.map((c) => {
             const Icon = c.icon;
             return (
-              <div key={c.title} className="panel p-5 space-y-2.5">
-                <div className="flex items-center gap-2.5">
-                  <div className="rounded-lg border border-[#00D9FF]/25 bg-[#00D9FF]/10 p-2 text-[#00D9FF]">
+              <div key={c.title} className="panel flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="icon-box text-[#9FB0C9]" aria-hidden="true">
                     <Icon className="h-4 w-4" />
-                  </div>
-                  <h2 className="text-base font-semibold text-[#EAF2FF]">{c.title}</h2>
+                  </span>
+                  <h3 className="type-card">{c.title}</h3>
                 </div>
-                <p className="text-xs sm:text-sm text-[#9FB0C9] leading-relaxed">{c.body}</p>
+                <p className="type-body">{c.body}</p>
               </div>
             );
           })}
         </div>
       </section>
 
-      <section className="space-y-4">
+      <section className="section-stack">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="eyebrow">Four Surface Defect Classes</div>
-          <Link to="/library" className="font-mono text-xs text-[#00D9FF] hover:underline">
-            View rule thresholds in Defect Library →
+          <h2 className="type-section">Four Surface Defect Classes</h2>
+          <Link to="/library" className="btn-secondary">
+            View rule thresholds in Defect Library
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="card-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {classes.map((cls) => (
-            <div key={cls.name} className={`panel border p-5 space-y-2 ${cls.color}`}>
-              <h3 className="font-mono text-sm font-semibold">{cls.name}</h3>
-              <p className="text-xs sm:text-sm text-[#9FB0C9] leading-relaxed">{cls.summary}</p>
+            <div key={cls.name} className="panel flex flex-col gap-2">
+              <h3 className="type-card font-mono">{cls.name}</h3>
+              <p className="type-body">{cls.summary}</p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="panel-surface p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="eyebrow">Workstation Ready</div>
-          <h2 className="mt-1 text-lg font-semibold text-[#EAF2FF]">
-            Upload a wafer or component capture to run pixel-level inspection.
-          </h2>
-          <p className="mt-1 text-sm text-[#9FB0C9]">
+      <section className="panel-page flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <span className="type-label">Workstation Ready</span>
+          <h2 className="type-section">Upload a wafer or component capture to run pixel-level inspection.</h2>
+          <p className="type-body">
             Runs entirely in your browser on HTML5 Canvas with bundled test wafers available offline.
           </p>
         </div>
-        <Link to="/inspect" className="btn-primary shrink-0">
+        <Link to="/inspect" className="btn-secondary shrink-0">
           Open AI Inspection Studio
         </Link>
       </section>

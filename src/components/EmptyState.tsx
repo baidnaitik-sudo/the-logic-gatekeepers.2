@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { Inbox } from 'lucide-react';
 
 interface EmptyStateProps {
   title: string;
@@ -16,17 +17,20 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   actionTo,
   onAction,
 }) => (
-  <div className="panel p-6 text-left">
-    <div className="eyebrow mb-2">Empty State</div>
-    <h3 className="text-base font-semibold text-[#EAF2FF]">{title}</h3>
-    <p className="mt-1.5 max-w-xl text-sm text-[#9FB0C9]">{description}</p>
+  <div className="panel flex min-h-[160px] flex-col items-center justify-center gap-3 p-8 text-center">
+    <span className="icon-box text-[#7C8DA6]" aria-hidden="true">
+      <Inbox className="h-5 w-5" />
+    </span>
+    <p className="type-body text-[#9FB0C9] text-center" title={title}>
+      {description}
+    </p>
     {actionLabel && actionTo && (
-      <Link to={actionTo} className="btn-primary mt-4">
+      <Link to={actionTo} className="btn-secondary">
         {actionLabel}
       </Link>
     )}
     {actionLabel && onAction && !actionTo && (
-      <button type="button" onClick={onAction} className="btn-primary mt-4">
+      <button type="button" onClick={onAction} className="btn-secondary">
         {actionLabel}
       </button>
     )}

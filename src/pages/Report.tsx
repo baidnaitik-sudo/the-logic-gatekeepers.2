@@ -22,10 +22,10 @@ export const Report: React.FC = () => {
 
   if (!fullRec && !compactRec) {
     return (
-      <div className="mx-auto max-w-[1440px] px-4 py-8">
+      <div className="page-shell">
         <EmptyState
           title={`Report "${id ?? ''}" not found`}
-          description="This inspection ID is not in the current session or stored history. Open Reports or run a new inspection."
+          description="This inspection ID is not in the current session or stored history."
           actionLabel="View all reports"
           actionTo="/reports"
         />
@@ -133,34 +133,35 @@ export const Report: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-[960px] px-4 py-6 space-y-4">
+    <div className="page-shell !max-w-[960px]">
       <div className="flex flex-wrap items-center justify-between gap-3 no-print">
-        <Link to="/reports" className="btn-secondary text-xs">
-          ← All reports
+        <Link to="/reports" className="btn-secondary">
+          All reports
         </Link>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => void handleCopy()} className="btn-secondary text-xs">
-            {copied ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          <button type="button" onClick={() => void handleCopy()} className="btn-secondary">
+            <span className="icon-box" aria-hidden="true">
+              {copied ? <Check className="h-4 w-4 text-[#34D399]" /> : <Copy className="h-4 w-4" />}
+            </span>
             <span>{copied ? 'Copied report text' : 'Copy report text'}</span>
           </button>
-          <button type="button" onClick={() => window.print()} className="btn-primary text-xs">
-            <Printer className="h-3.5 w-3.5" />
+          <button type="button" onClick={() => window.print()} className="btn-primary">
+            <span className="icon-box" aria-hidden="true">
+              <Printer className="h-4 w-4" />
+            </span>
             <span>Print report</span>
           </button>
         </div>
       </div>
 
-      {/* Print-friendly white document */}
-      <article className="print-sheet rounded-2xl border border-slate-200 bg-white text-slate-900 p-6 sm:p-8 space-y-6 shadow-lg">
+      <article className="print-sheet rounded-[16px] border border-slate-200 bg-white text-slate-900 p-4 md:p-8 flex flex-col gap-6 shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-          <div>
-            <div className="font-mono text-[11px] uppercase tracking-widest text-slate-500">
-              WAFERIQ Surface Inspection Record
-            </div>
-            <h1 className="mt-1 text-2xl font-semibold text-slate-900">Inspection Report {recId}</h1>
-            <p className="mt-0.5 text-sm text-slate-600">{recName}</p>
+          <div className="flex flex-col gap-1">
+            <span className="type-label !text-slate-500">WAFERIQ Surface Inspection Record</span>
+            <h1 className="type-page !text-slate-900 break-anywhere">Inspection Report {recId}</h1>
+            <p className="type-body !text-slate-600 break-anywhere">{recName}</p>
           </div>
-          <div className="text-right font-mono text-xs text-slate-600 space-y-1">
+          <div className="flex flex-col gap-1 font-mono type-meta !text-slate-600">
             <div>
               Source:{' '}
               <span className="font-semibold text-slate-900">
@@ -171,102 +172,120 @@ export const Report: React.FC = () => {
           </div>
         </header>
 
-        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
-          <div className="rounded-lg border border-slate-200 p-3">
-            <div className="text-[10px] uppercase text-slate-500">Type</div>
-            <div className="mt-1 font-semibold capitalize text-slate-900">{recType}</div>
+        <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 font-mono tabular">
+          <div className="rounded-[12px] border border-slate-200 p-4 flex flex-col gap-1">
+            <span className="type-label !text-slate-500">Type</span>
+            <span className="type-dense font-semibold capitalize text-slate-900">{recType}</span>
           </div>
-          <div className="rounded-lg border border-slate-200 p-3">
-            <div className="text-[10px] uppercase text-slate-500">Status / Severity</div>
-            <div className="mt-1 font-semibold text-slate-900">
+          <div className="rounded-[12px] border border-slate-200 p-4 flex flex-col gap-1">
+            <span className="type-label !text-slate-500">Status / Severity</span>
+            <span className="type-dense font-semibold text-slate-900">
               {statusLabel(recStatus)} / {recSeverity}
-            </div>
+            </span>
           </div>
-          <div className="rounded-lg border border-slate-200 p-3">
-            <div className="text-[10px] uppercase text-slate-500">Findings / Area</div>
-            <div className="mt-1 font-semibold text-slate-900">
+          <div className="rounded-[12px] border border-slate-200 p-4 flex flex-col gap-1">
+            <span className="type-label !text-slate-500">Findings / Area</span>
+            <span className="type-dense font-semibold text-slate-900">
               {recTotal} / {formatPercent(recCoverage, 3)}
-            </div>
+            </span>
           </div>
-          <div className="rounded-lg border border-slate-200 p-3">
-            <div className="text-[10px] uppercase text-slate-500">Timing / Size</div>
-            <div className="mt-1 font-semibold text-slate-900">
+          <div className="rounded-[12px] border border-slate-200 p-4 flex flex-col gap-1">
+            <span className="type-label !text-slate-500">Timing / Size</span>
+            <span className="type-dense font-semibold text-slate-900">
               {formatMs(recMs)} · {recWidth}×{recHeight}
-            </div>
+            </span>
           </div>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="font-mono text-xs uppercase tracking-wider text-slate-500">Annotated Capture</h2>
+        <section className="flex flex-col gap-2">
+          <h2 className="type-label !text-slate-500">Annotated Capture</h2>
           {fullRec?.annotated ? (
-            <div className="rounded-xl border border-slate-200 bg-slate-950 p-2">
+            <div className="rounded-[12px] border border-slate-200 bg-slate-950 p-2">
               <img
                 src={fullRec.annotated}
                 alt={`Annotated capture for ${recId}`}
-                className="max-h-[420px] w-auto mx-auto rounded"
+                className="max-h-[420px] w-auto mx-auto rounded-[6px]"
               />
             </div>
           ) : (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+            <p className="type-meta !text-slate-600 rounded-[12px] border border-slate-200 bg-slate-50 p-4">
               Image preview is not retained in localStorage across page reloads. Numeric findings below were
               persisted from the original run ({formatBytes(recSize)} input).
-            </div>
+            </p>
           )}
         </section>
 
-        <section className="space-y-2">
-          <h2 className="font-mono text-xs uppercase tracking-wider text-slate-500">Summary</h2>
-          <p className="text-sm text-slate-700 leading-relaxed">{summaryParagraph}</p>
+        <section className="flex flex-col gap-2">
+          <h2 className="type-label !text-slate-500">Summary</h2>
+          <p className="type-body !text-slate-700">{summaryParagraph}</p>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="font-mono text-xs uppercase tracking-wider text-slate-500">Per-Defect Findings</h2>
+        <section className="flex flex-col gap-2">
+          <h2 className="type-label !text-slate-500">Per-Defect Findings</h2>
           {defects.length === 0 ? (
-            <p className="text-sm text-slate-600">No findings flagged above detector threshold.</p>
+            <p className="type-body !text-slate-600">No findings flagged above detector threshold.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left font-mono text-xs">
-                <thead>
-                  <tr className="border-b border-slate-300 text-[11px] uppercase text-slate-500">
-                    <th className="py-2 pr-3">#</th>
-                    <th className="py-2 pr-3">Class</th>
-                    <th className="py-2 pr-3">Relative Strength</th>
-                    <th className="py-2 pr-3">Severity</th>
-                    <th className="py-2 pr-3">Location</th>
-                    <th className="py-2">Size</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {defects.map((d, idx) => (
-                    <tr key={idx}>
-                      <td className="py-2 pr-3 text-slate-600">{idx + 1}</td>
-                      <td className="py-2 pr-3 font-semibold text-slate-900">{classLabel(d.cls)}</td>
-                      <td className="py-2 pr-3 text-slate-800">{d.score}/96</td>
-                      <td className="py-2 pr-3 uppercase text-slate-800">{d.sev}</td>
-                      <td className="py-2 pr-3 text-slate-700">
-                        ({d.x}, {d.y}) px
-                      </td>
-                      <td className="py-2 text-slate-700">
-                        {d.w}×{d.h} px
-                      </td>
+            <>
+              <div className="hidden min-[860px]:block">
+                <table className="w-full border-collapse text-left font-mono">
+                  <thead>
+                    <tr className="h-9 border-b border-slate-300 type-label !text-slate-500">
+                      <th className="px-4">#</th>
+                      <th className="px-4">Class</th>
+                      <th className="px-4 text-right">Relative Strength</th>
+                      <th className="px-4">Severity</th>
+                      <th className="px-4">Location</th>
+                      <th className="px-4 text-right">Size</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 type-dense tabular">
+                    {defects.map((d, idx) => (
+                      <tr key={idx} className="h-11">
+                        <td className="px-4 text-slate-600">{idx + 1}</td>
+                        <td className="px-4 font-semibold text-slate-900">{classLabel(d.cls)}</td>
+                        <td className="px-4 text-right text-slate-800">{d.score}/96</td>
+                        <td className="px-4 uppercase text-slate-800">{d.sev}</td>
+                        <td className="px-4 text-slate-700">
+                          ({d.x}, {d.y}) px
+                        </td>
+                        <td className="px-4 text-right text-slate-700">
+                          {d.w}×{d.h} px
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="min-[860px]:hidden flex flex-col gap-2">
+                {defects.map((d, idx) => (
+                  <div key={idx} className="rounded-[10px] border border-slate-200 p-3 font-mono type-dense">
+                    <div className="flex justify-between font-semibold text-slate-900">
+                      <span>
+                        #{idx + 1} {classLabel(d.cls)}
+                      </span>
+                      <span className="uppercase">{d.sev}</span>
+                    </div>
+                    <div className="text-slate-600 tabular">
+                      Strength {d.score}/96 · ({d.x}, {d.y}) px · {d.w}×{d.h} px
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </section>
 
-        <section className="space-y-2">
-          <h2 className="font-mono text-xs uppercase tracking-wider text-slate-500">Suggested Next Steps</h2>
-          <ul className="list-disc pl-5 space-y-1 text-sm text-slate-700">
+        <section className="flex flex-col gap-2">
+          <h2 className="type-label !text-slate-500">Suggested Next Steps</h2>
+          <ul className="list-disc pl-5 flex flex-col gap-1 type-body !text-slate-700">
             {nextSteps.map((s) => (
               <li key={s}>{s}</li>
             ))}
           </ul>
         </section>
 
-        <footer className="border-t border-slate-200 pt-4 text-xs text-slate-600 leading-relaxed">
+        <footer className="border-t border-slate-200 pt-4 type-meta !text-slate-600 max-w-[65ch]">
           Findings are detector predictions, not verified manufacturing defects, and no accuracy figure is
           claimed. Image classification does not establish electrical or functional chip condition.
         </footer>

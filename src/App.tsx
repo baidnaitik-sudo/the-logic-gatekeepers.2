@@ -38,7 +38,7 @@ export const App: React.FC = () => {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>
-          <footer className="border-t border-white/10 py-4 px-4 text-center font-mono text-[11px] text-[#6B7D99] no-print">
+          <footer className="border-t border-white/10 py-4 px-4 text-center font-mono type-meta text-[#7C8DA6] no-print">
             WAFERIQ · Classical CV Surface Inspection · No accuracy figure is claimed · Surface inspection is not an electrical test
           </footer>
         </div>
