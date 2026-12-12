@@ -67,16 +67,14 @@ export const Home: React.FC = () => {
             {allDemo && <DemoBadge label="Demo data seeded" />}
           </div>
 
-          <h1 className="type-hero">Every microscopic defect matters.</h1>
+          <h1 className="type-hero">Every defect matters.</h1>
 
           <p className="type-lead">
-            AI-powered semiconductor inspection that detects, classifies and visualises defects in wafer and
-            component images, with the overlay drawn from the pixels you give it.
+            Semiconductor inspection that detects, classifies and visualises defects in wafer and component
+            images, with the overlay drawn from the pixels you give it.
           </p>
 
-          <p className="type-meta font-mono text-[#9FB0C9]">
-            See Beyond the Visible. Detect What Others Miss.
-          </p>
+          <p className="type-meta font-mono text-[#9FB0C9]">See Beyond the Visible.</p>
 
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
             <Link to="/inspect" className="btn-primary">

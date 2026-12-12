@@ -47,7 +47,7 @@ export const RepairIQ: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3 no-print">
         <div className="flex flex-col gap-2">
           <span className="type-label">RepairIQ Engineering Triage</span>
-          <h1 className="type-page">Detect the Damage. Understand the Solution.</h1>
+          <h1 className="type-page">Triage the finding. Plan the verification.</h1>
         </div>
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
           <div className="flex flex-wrap items-center gap-2">

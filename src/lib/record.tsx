@@ -44,6 +44,7 @@ export interface InspectionRecord {
   height: number;
   size: number;
   sample: boolean;
+  umPerPixel?: number;
   sourceUrl: string;
   result: DetectorOutput;
   excludedDefects: ExcludedEntry[];
@@ -318,6 +319,7 @@ interface RecordContextValue {
     size: number;
     type: 'wafer' | 'component';
     sample: boolean;
+    umPerPixel?: number;
     options?: DetectorOptions;
     customId?: string;
     customTs?: string;
@@ -462,6 +464,7 @@ export const RecordProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       size: number;
       type: 'wafer' | 'component';
       sample: boolean;
+      umPerPixel?: number;
       options?: DetectorOptions;
       customId?: string;
       customTs?: string;
@@ -486,6 +489,7 @@ export const RecordProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         height: result.height,
         size: params.size,
         sample: params.sample,
+        umPerPixel: params.umPerPixel,
         sourceUrl: params.sourceUrl,
         result,
         excludedDefects,

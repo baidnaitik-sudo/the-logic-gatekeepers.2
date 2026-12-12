@@ -18,7 +18,7 @@ export const GoldenReference: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const diffCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [sigmaFactor, setSigmaFactor] = useState<number>(current?.golden?.sigmaFactor ?? 4.0);
+  const [sigmaFactor, setSigmaFactor] = useState<number>(current?.golden?.sigmaFactor ?? 6.0);
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [errorNote, setErrorNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

@@ -46,6 +46,7 @@ export const Report: React.FC = () => {
   const recSeverity = fullRec ? fullRec.result.severity : compactRec!.severity;
   const recCoverage = fullRec ? fullRec.result.totalCoverage : compactRec!.coverage;
   const recMs = fullRec ? fullRec.result.timing.total : compactRec!.ms;
+  const recTruncated = fullRec ? Boolean(fullRec.result.truncated) : false;
   const recExcluded = fullRec ? fullRec.excludedDefects.length : compactRec!.userExcluded ?? 0;
 
   const defects = fullRec
@@ -71,8 +72,8 @@ export const Report: React.FC = () => {
   const summaryParagraph =
     recTotal === 0
       ? `Automated surface inspection of "${recName}" (${recWidth}x${recHeight} px) flagged zero surface anomalies above the active detector threshold. Image classification does not establish electrical or functional behaviour, and a clear result is not a certified pass.`
-      : `Automated surface inspection of "${recName}" (${recWidth}x${recHeight} px) flagged ${recTotal} finding${
-          recTotal === 1 ? '' : 's'
+      : `Automated surface inspection of "${recName}" (${recWidth}x${recHeight} px) flagged ${
+          recTruncated ? '6+ findings (showing 6)' : recTotal === 1 ? '1 finding' : `${recTotal} findings`
         } covering ${formatPercent(recCoverage, 3)} of the analysed region, with overall status "${statusLabel(
           recStatus
         )}" and peak severity "${recSeverity}".`;

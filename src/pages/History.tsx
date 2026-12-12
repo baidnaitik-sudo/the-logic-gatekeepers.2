@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Trash2 } from 'lucide-react';
 import { DemoBadge, StatusBadge } from '../components/Badge';
 import { EmptyState } from '../components/EmptyState';
-import { formatDateTime } from '../lib/format';
+import { formatDateTime, formatFindingCount } from '../lib/format';
 import { useRecord } from '../lib/record';
 
 export const History: React.FC = () => {
@@ -152,7 +152,7 @@ export const History: React.FC = () => {
                   <span>·</span>
                   <span>{formatDateTime(r.ts)}</span>
                   <span>·</span>
-                  <span>{r.total} findings</span>
+                  <span>{formatFindingCount(r.total)}</span>
                 </div>
                 <Link to={`/report/${r.id}`} className="btn-secondary w-full">
                   Open report

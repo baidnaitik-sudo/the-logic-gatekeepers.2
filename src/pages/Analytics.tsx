@@ -58,20 +58,17 @@ export const Analytics: React.FC = () => {
   }, [filtered]);
 
   const dailyColumns = useMemo(() => {
-    const today = new Date('2026-12-12T12:00:00Z');
-    const days: { key: string; label: string; value: number }[] = [];
-    for (let i = 13; i >= 0; i--) {
-      const d = new Date(today.getTime() - i * 86400_000);
-      const key = d.toISOString().slice(0, 10);
-      const label = `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
-      days.push({ key, label, value: 0 });
-    }
+    const countsByDay = new Map<string, number>();
     for (const r of filtered) {
       const dayKey = r.ts.slice(0, 10);
-      const slot = days.find((d) => d.key === dayKey);
-      if (slot) slot.value += 1;
+      countsByDay.set(dayKey, (countsByDay.get(dayKey) ?? 0) + 1);
     }
-    return days.map((d) => ({ label: d.label, value: d.value }));
+    return Array.from(countsByDay.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([dayKey, value]) => {
+        const [, mm, dd] = dayKey.split('-');
+        return { label: `${Number(mm)}/${Number(dd)}`, value };
+      });
   }, [filtered]);
 
   const linePoints = useMemo(
@@ -253,25 +250,32 @@ export const Analytics: React.FC = () => {
           </div>
         </div>
 
-        <div className="card-grid grid-cols-1 lg:grid-cols-2">
-          <div className="hairline flex flex-col gap-2">
-            <SpcChart series={spcSummary.defectRate} title="Defect Rate (Findings / Inspection)" />
-            <p className="type-meta text-[#7C8DA6]">Unit: findings/inspection · 3-sigma individuals chart</p>
-          </div>
+        {spcSummary.source !== 'real' ? (
+          <p className="type-body text-[#9FB0C9]">
+            Not enough real inspections for SPC control limits (need 5 real inspections; currently{' '}
+            {realRecords.length}/5).
+          </p>
+        ) : (
+          <div className="card-grid grid-cols-1 lg:grid-cols-2">
+            <div className="hairline flex flex-col gap-2">
+              <SpcChart series={spcSummary.defectRate} title="Defect Rate (Findings / Inspection)" />
+              <p className="type-meta text-[#7C8DA6]">Unit: findings/inspection · 3-sigma individuals chart</p>
+            </div>
 
-          <div className="hairline flex flex-col gap-2">
-            {spcSummary.yieldSeries ? (
-              <>
-                <SpcChart series={spcSummary.yieldSeries} title="Estimated Wafer Yield (%)" unit="%" />
-                <p className="type-meta text-[#7C8DA6]">Unit: die yield (%) · 3-sigma individuals chart</p>
-              </>
-            ) : (
-              <p className="type-body py-8 text-center text-[#7C8DA6]">
-                Yield series omitted because fewer than 2 wafer-map yield measurements exist in the active set.
-              </p>
-            )}
+            <div className="hairline flex flex-col gap-2">
+              {spcSummary.yieldSeries ? (
+                <>
+                  <SpcChart series={spcSummary.yieldSeries} title="Estimated Wafer Yield (%)" unit="%" />
+                  <p className="type-meta text-[#7C8DA6]">Unit: die yield (%) · p-chart (UCL capped at 100%)</p>
+                </>
+              ) : (
+                <p className="type-body py-8 text-center text-[#7C8DA6]">
+                  Yield series omitted because fewer than 2 wafer-map yield measurements exist in the active set.
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         <p className="type-body">
           A point above the upper limit means this inspection found more than the process&apos;s own recent

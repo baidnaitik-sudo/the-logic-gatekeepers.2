@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Box, CheckCircle2, ChevronDown, ChevronUp, FileText, Play, RefreshCw, Upload, Wrench } from 'lucide-react';
+import { Box, ChevronDown, ChevronUp, FileText, Play, RefreshCw, Upload, Wrench } from 'lucide-react';
 import { DemoBadge, StatusBadge } from '../components/Badge';
 import { DefectList } from '../components/DefectList';
 import { Kpi } from '../components/Kpi';
@@ -18,14 +18,6 @@ interface SessionQueueItem {
   sourceUrl: string;
   sample: boolean;
 }
-
-const STAGES = [
-  'Preprocessing',
-  'Feature extraction',
-  'Defect detection',
-  'Classification',
-  'Results generation',
-];
 
 const MAX_BYTES = 12 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/jpg', 'image/png']);
@@ -52,15 +44,13 @@ export const Studio: React.FC = () => {
     () => SENSITIVITY_PRESETS[sensitivity].minAreaFactor
   );
 
+  const [umPerPixelInput, setUmPerPixelInput] = useState<string>('');
   const [viewerMode, setViewerMode] = useState<ViewerMode>('detection');
   const [selectedDefectIdx, setSelectedDefectIdx] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
   const [running, setRunning] = useState(false);
-  const [stageIdx, setStageIdx] = useState(0);
-  const [progressPct, setProgressPct] = useState(0);
-  const [slowRun, setSlowRun] = useState(false);
 
   const [filterOpen, setFilterOpen] = useState(false);
   const [undoToast, setUndoToast] = useState<{ ruleId: string; label: string } | null>(null);
@@ -124,7 +114,7 @@ export const Studio: React.FC = () => {
           return;
         }
         pushToQueue({
-          key: `${file.name}-${file.size}-${Date.now()}`,
+          key: `${file.name}-${file.size}-${file.lastModified}`,
           name: file.name,
           size: file.size,
           type: inspectionType,
@@ -160,31 +150,22 @@ export const Studio: React.FC = () => {
     }
     setErrorMsg(null);
     setRunning(true);
-    setSlowRun(false);
-    setStageIdx(0);
-    setProgressPct(18);
     setSelectedDefectIdx(null);
 
     const activeMode = overrideMode ?? sensitivity;
     const preset = SENSITIVITY_PRESETS[activeMode];
+    const parsedUm = Number(umPerPixelInput);
+    const umPerPixel = Number.isFinite(parsedUm) && parsedUm > 0 ? parsedUm : undefined;
 
-    const slowTimer = window.setTimeout(() => setSlowRun(true), 1500);
     try {
       const zVal = overrideZ ?? zThreshold;
-      for (let i = 0; i < STAGES.length - 1; i++) {
-        setStageIdx(i);
-        setProgressPct(20 + i * 18);
-        await new Promise((r) => setTimeout(r, 45));
-      }
-      setStageIdx(4);
-      setProgressPct(92);
-
       await inspectImageSource({
         sourceUrl: activeItem.sourceUrl,
         name: activeItem.name,
         size: activeItem.size,
         type: inspectionType,
         sample: activeItem.sample,
+        umPerPixel,
         options: {
           sensitivity: activeMode,
           zThreshold: zVal,
@@ -194,18 +175,17 @@ export const Studio: React.FC = () => {
           clusterWindow: preset.clusterWindow,
           clusterMax: preset.clusterMax,
           scoreFloor: preset.scoreFloor,
+          minScore: preset.minScore,
           maxDefects: 6,
         },
       });
-      setProgressPct(100);
       setViewerMode('detection');
     } catch {
       setErrorMsg(
         'This image cannot be analysed here. Ensure the file is an uncorrupted JPG/PNG and that 2D canvas pixel readback is permitted by the browser.'
       );
     } finally {
-      window.clearTimeout(slowTimer);
-      setTimeout(() => setRunning(false), 120);
+      setRunning(false);
     }
   };
 
@@ -436,8 +416,24 @@ export const Studio: React.FC = () => {
                 <option value="cv-v1">Classical CV v1.0 (Adaptive residual)</option>
               </select>
               <p className="type-meta text-[#7C8DA6]">
-                Single classical CV detector in this build (no trained surface weights).
+                classical CV, no trained weights
               </p>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="type-meta text-[#9FB0C9]" htmlFor="um-per-px">
+                µm per pixel (optional)
+              </label>
+              <input
+                id="um-per-px"
+                type="number"
+                step="0.1"
+                min="0"
+                placeholder="not calibrated"
+                value={umPerPixelInput}
+                onChange={(e) => setUmPerPixelInput(e.target.value)}
+                className="ctrl-input w-full font-mono tabular placeholder:text-[#7C8DA6]"
+              />
             </div>
 
             <div className="hairline flex flex-col gap-3">
@@ -485,9 +481,9 @@ export const Studio: React.FC = () => {
                     onChange={(e) => setMinAreaFactor(Number(e.target.value))}
                     className="ctrl-input w-full font-mono tabular"
                   >
-                    <option value={0.00002}>0.00002</option>
-                    <option value={0.00004}>0.00004</option>
-                    <option value={0.00009}>0.00009</option>
+                    <option value={0.00005}>0.00005</option>
+                    <option value={0.0001}>0.0001</option>
+                    <option value={0.0002}>0.0002</option>
                   </select>
                 </div>
               </div>
@@ -506,35 +502,8 @@ export const Studio: React.FC = () => {
               <span>{running ? 'Running inspection...' : 'Start inspection'}</span>
             </button>
 
-            {(running || slowRun) && (
-              <div className="hairline flex flex-col gap-2">
-                <div className="flex justify-between type-meta font-mono tabular">
-                  <span className="text-[#00D9FF]">{STAGES[stageIdx]}</span>
-                  <span className="text-[#9FB0C9]">{progressPct}%</span>
-                </div>
-                <div className="h-1.5 w-full rounded-[6px] bg-white/10 overflow-hidden">
-                  <div className="h-full bg-[#00D9FF]" style={{ width: `${progressPct}%` }} />
-                </div>
-                <ul className="flex flex-col gap-1">
-                  {STAGES.map((s, idx) => (
-                    <li
-                      key={s}
-                      className={`flex items-center gap-2 type-meta font-mono ${
-                        idx < stageIdx
-                          ? 'text-[#34D399]'
-                          : idx === stageIdx
-                          ? 'text-[#EAF2FF]'
-                          : 'text-[#7C8DA6]'
-                      }`}
-                    >
-                      <span className="icon-box" aria-hidden="true">
-                        <CheckCircle2 className="h-4 w-4" />
-                      </span>
-                      <span>{s}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            {running && (
+              <div className="hairline type-meta font-mono text-[#00D9FF]">Analysing…</div>
             )}
           </div>
         </div>
@@ -559,7 +528,10 @@ export const Studio: React.FC = () => {
           {activeResult ? (
             <div className="flex flex-col gap-4">
               <div className="card-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-                <Kpi label="Total findings" value={activeResult.total} />
+                <Kpi
+                  label="Total findings"
+                  value={activeResult.truncated ? '6+ findings (showing 6)' : activeResult.total}
+                />
                 <Kpi
                   label="Status"
                   value={activeResult.status.toUpperCase()}
@@ -589,8 +561,15 @@ export const Studio: React.FC = () => {
                   >
                     <span className="type-dense font-mono tabular text-[#9FB0C9]">
                       Filter report — rejected:{' '}
-                      {sup.scale + sup.cluster + sup.edge + sup.lattice + sup.area} candidates · user
-                      excluded: {sup.userExcluded}
+                      {sup.scale +
+                        sup.cluster +
+                        sup.edge +
+                        sup.lattice +
+                        sup.texture +
+                        sup.chroma +
+                        sup.weak +
+                        sup.area}{' '}
+                      candidates · user excluded: {sup.userExcluded}
                     </span>
                     <span className="icon-box text-[#7C8DA6]" aria-hidden="true">
                       {filterOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -598,7 +577,7 @@ export const Studio: React.FC = () => {
                   </button>
                   {filterOpen && (
                     <div className="hairline flex flex-col gap-2">
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 font-mono type-meta tabular">
+                      <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-2 font-mono type-meta tabular">
                         <div className="flex flex-col gap-1">
                           <span className="type-label">Scale</span>
                           <span className="text-[#EAF2FF]">{sup.scale}</span>
@@ -614,6 +593,18 @@ export const Studio: React.FC = () => {
                         <div className="flex flex-col gap-1">
                           <span className="type-label">Lattice</span>
                           <span className="text-[#EAF2FF]">{sup.lattice}</span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="type-label">Texture</span>
+                          <span className="text-[#EAF2FF]">{sup.texture}</span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="type-label">Chroma</span>
+                          <span className="text-[#EAF2FF]">{sup.chroma}</span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="type-label">Weak</span>
+                          <span className="text-[#EAF2FF]">{sup.weak}</span>
                         </div>
                         <div className="flex flex-col gap-1">
                           <span className="type-label">Area</span>
@@ -646,6 +637,7 @@ export const Studio: React.FC = () => {
                   <DefectList
                     defects={activeResult.defects}
                     excludedDefects={current?.excludedDefects ?? []}
+                    umPerPixel={current?.umPerPixel}
                     selectedIdx={selectedDefectIdx}
                     onSelect={(idx) => {
                       setSelectedDefectIdx(idx);

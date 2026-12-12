@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Box, FileText, Wrench } from 'lucide-react';
 import { DemoBadge, StatusBadge } from '../components/Badge';
 import { EmptyState } from '../components/EmptyState';
-import { formatDateTime, formatMs, formatPercent } from '../lib/format';
+import { formatDateTime, formatFindingCount, formatMs, formatPercent } from '../lib/format';
 import { useRecord } from '../lib/record';
 
 export const Reports: React.FC = () => {
@@ -41,7 +41,7 @@ export const Reports: React.FC = () => {
                   <span className="type-meta font-mono tabular text-[#9FB0C9]">{current.id}</span>
                   <h2 className="type-section break-anywhere">{current.name}</h2>
                   <p className="type-dense font-mono tabular text-[#9FB0C9]">
-                    {formatDateTime(current.ts)} · {current.type} · {current.result.total} findings ·{' '}
+                    {formatDateTime(current.ts)} · {current.type} · {formatFindingCount(current.result.total)} ·{' '}
                     {formatPercent(current.result.totalCoverage, 3)} area ·{' '}
                     {formatMs(current.result.timing.total)}
                   </p>
@@ -88,7 +88,7 @@ export const Reports: React.FC = () => {
                         {r.sample && <DemoBadge label="Demo sample" />}
                       </div>
                       <div className="type-dense font-mono tabular text-[#9FB0C9]">
-                        {formatDateTime(r.ts)} · {r.total} findings · {formatPercent(r.coverage, 3)} area ·{' '}
+                        {formatDateTime(r.ts)} · {formatFindingCount(r.total)} · {formatPercent(r.coverage, 3)} area ·{' '}
                         {formatMs(r.ms)}
                       </div>
                       <div className="flex flex-col sm:flex-row flex-wrap gap-2">

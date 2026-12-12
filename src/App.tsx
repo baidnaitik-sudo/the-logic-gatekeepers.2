@@ -4,6 +4,7 @@ import { Nav } from './components/Nav';
 import { RecordProvider } from './lib/record';
 import { Analytics } from './pages/Analytics';
 import { Chip3D } from './pages/Chip3D';
+import { DatasetsML } from './pages/DatasetsML';
 import { DefectLibrary } from './pages/DefectLibrary';
 import { GoldenReference } from './pages/GoldenReference';
 import { History } from './pages/History';
@@ -34,6 +35,7 @@ export const App: React.FC = () => {
               <Route path="/history" element={<History />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/report/:id" element={<Report />} />
+              <Route path="/datasets" element={<DatasetsML />} />
               <Route path="/how" element={<HowItWorks />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

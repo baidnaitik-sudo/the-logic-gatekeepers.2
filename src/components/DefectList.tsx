@@ -8,6 +8,7 @@ import { EmptyState } from './EmptyState';
 interface DefectListProps {
   defects: DefectItem[];
   excludedDefects?: ExcludedEntry[];
+  umPerPixel?: number;
   selectedIdx: number | null;
   onSelect: (idx: number) => void;
   onMarkNotDefect?: (idx: number) => void;
@@ -17,6 +18,7 @@ interface DefectListProps {
 export const DefectList: React.FC<DefectListProps> = ({
   defects,
   excludedDefects = [],
+  umPerPixel,
   selectedIdx,
   onSelect,
   onMarkNotDefect,
@@ -68,6 +70,9 @@ export const DefectList: React.FC<DefectListProps> = ({
                       </div>
                       <div>
                         {d.bbox.w}×{d.bbox.h} px
+                        {umPerPixel && umPerPixel > 0
+                          ? ` (${(d.bbox.w * umPerPixel).toFixed(1)}×${(d.bbox.h * umPerPixel).toFixed(1)} µm)`
+                          : ' (not calibrated)'}
                       </div>
                       <div className="text-right">{formatPercent(d.coverage, 3)}</div>
                     </div>

@@ -49,6 +49,10 @@ export function makeInspectionId(date = new Date()): string {
   return `WQ-${yy}${mm}${dd}-${suffix}`;
 }
 
+export function formatFindingCount(count: number): string {
+  return count === 1 ? '1 finding' : `${count} findings`;
+}
+
 export function classLabel(cls: string): string {
   switch (cls) {
     case 'scratch':

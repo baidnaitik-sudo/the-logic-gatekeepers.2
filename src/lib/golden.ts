@@ -56,7 +56,7 @@ function medianSorted(arr: Float32Array, len: number): number {
 export function compareToGolden(
   rawInspection: ImageInput,
   rawReference: ImageInput,
-  sigmaFactor = 4.0
+  sigmaFactor = 6.0
 ): GoldenResult {
   const insp = downscaleImageData(rawInspection, 1000);
   const ref = scaleImageNearestOrBilinear(rawReference, insp.width, insp.height);
@@ -223,12 +223,15 @@ export function compareToGolden(
     }
 
     if (area < minArea || area > maxArea) continue;
+    const areaShare = (area / regionArea) * 100;
+    const meanDiff = sumD / area;
+    if (areaShare < 0.05 || meanDiff < 12) continue;
     regions.push({
       bbox: { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 },
       centroid: { x: sumX / area, y: sumY / area },
       area,
-      areaShare: (area / regionArea) * 100,
-      meanDiff: sumD / area,
+      areaShare,
+      meanDiff,
     });
   }
 

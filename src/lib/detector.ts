@@ -13,6 +13,7 @@ export interface SensitivityPreset {
   clusterWindow: number;
   clusterMax: number;
   scoreFloor: number;
+  minScore: number;
   description: string;
 }
 
@@ -21,33 +22,36 @@ export const SENSITIVITY_PRESETS: Record<SensitivityMode, SensitivityPreset> = {
     mode: 'strict',
     label: 'Strict',
     zThreshold: 5.4,
-    minAreaFactor: 0.00009,
+    minAreaFactor: 0.0002,
     twoScaleKeep: 0.55,
     clusterWindow: 48,
     clusterMax: 10,
     scoreFloor: 58,
+    minScore: 65,
     description: 'Strict shows only findings the detector is most sure of. It may miss faint marks.',
   },
   balanced: {
     mode: 'balanced',
     label: 'Balanced',
     zThreshold: 4.2,
-    minAreaFactor: 0.00004,
+    minAreaFactor: 0.0001,
     twoScaleKeep: 0.45,
     clusterWindow: 72,
     clusterMax: 14,
     scoreFloor: 48,
+    minScore: 55,
     description: 'Balanced catches faint marks without flagging normal texture. This is the default.',
   },
   sensitive: {
     mode: 'sensitive',
     label: 'Sensitive',
     zThreshold: 3.4,
-    minAreaFactor: 0.00002,
+    minAreaFactor: 0.00005,
     twoScaleKeep: 0.35,
     clusterWindow: 96,
     clusterMax: 18,
     scoreFloor: 40,
+    minScore: 45,
     description: 'Sensitive shows every faint mark, including some that are only texture.',
   },
 };
@@ -103,6 +107,9 @@ export interface SuppressionCounts {
   cluster: number;
   edge: number;
   lattice: number;
+  texture: number;
+  chroma: number;
+  weak: number;
   area: number;
   userExcluded: number;
 }
@@ -114,6 +121,8 @@ export interface DetectorOutput {
   defects: DefectItem[];
   counts: Record<DefectClass, number>;
   total: number;
+  trueTotal?: number;
+  truncated?: boolean;
   totalCoverage: number;
   severity: SeverityLevel;
   status: InspectionStatus;
@@ -135,6 +144,7 @@ export interface DetectorOptions {
   clusterWindow?: number;
   clusterMax?: number;
   scoreFloor?: number;
+  minScore?: number;
   maxDefects?: number;
 }
 
@@ -462,12 +472,6 @@ function medianUint8(arr: number[]): number {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 }
 
-function demoteSeverity(sev: SeverityLevel): SeverityLevel {
-  if (sev === 'high') return 'medium';
-  if (sev === 'medium') return 'low';
-  return 'low';
-}
-
 export function colourRamp(t: number): [number, number, number, number] {
   const v = clamp(t, 0, 1);
   if (v <= 0.01) return [0, 0, 0, 0];
@@ -509,8 +513,8 @@ export function computeOverallStatus(
   const total = defects.length;
   let status: InspectionStatus = 'clear';
   if (total === 0) status = 'clear';
-  else if (overallSeverity === 'high' || total >= 4 || totalCoverage > 0.6) status = 'critical';
-  else if (overallSeverity === 'medium' || total >= 2) status = 'review';
+  else if (overallSeverity === 'high') status = 'critical';
+  else if (overallSeverity === 'medium') status = 'review';
   else status = 'pass';
 
   return { counts, total, totalCoverage, severity: overallSeverity, status };
@@ -528,6 +532,7 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
   const clusterWindow = options.clusterWindow ?? preset.clusterWindow;
   const clusterMax = options.clusterMax ?? preset.clusterMax;
   const scoreFloor = options.scoreFloor ?? preset.scoreFloor;
+  const minScore = options.minScore ?? preset.minScore;
   const maxDefects = Math.min(6, Math.max(1, options.maxDefects ?? 6));
 
   const img = downscaleImageData(rawInput, 1000);
@@ -665,14 +670,19 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
     cluster: 0,
     edge: 0,
     lattice: 0,
+    texture: 0,
+    chroma: 0,
+    weak: 0,
     area: 0,
     userExcluded: 0,
   };
 
   let keptComps: RawComp[] = [];
-  const minArea = Math.max(24, minAreaFactor * regionArea);
+  const minArea = Math.max(120, minAreaFactor * regionArea);
   const maxArea = 0.22 * regionArea;
   const regionDim = region.type === 'wafer' ? activeRadius * 2 : Math.max(w, h);
+  const regionExtent =
+    region.type === 'wafer' && region.r !== undefined ? 2 * 0.9 * region.r : Math.max(w, h);
 
   const dx8 = [-1, 0, 1, -1, 1, -1, 0, 1];
   const dy8 = [-1, -1, -1, 0, 0, 1, 1, 1];
@@ -802,9 +812,18 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
     const axisAligned = deg < 8 || deg > 82;
     const longestSide = Math.max(bw, bh);
 
-    // Reject die-grid lattice hairlines
-    if (elongation > 7 && axisAligned && longestSide > 26 && fill < 0.4) {
+    // Reject die-grid lattice hairlines and sparse periodic patches (Task 4)
+    if (
+      (elongation > 7 && axisAligned && longestSide > 26 && fill < 0.4) ||
+      (fill < 0.25 && bw * bh > 2500 && elongation < 3.5)
+    ) {
       suppression.lattice++;
+      continue;
+    }
+
+    // Reject large isotropic texture (Task 1)
+    if (Math.max(bw, bh) > 0.35 * regionExtent && elongation < 2.5 && fill < 0.3) {
+      suppression.texture++;
       continue;
     }
 
@@ -913,62 +932,98 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
     if (c.peakZ > maxPeakZ) maxPeakZ = c.peakZ;
   }
 
-  // Step 10 + Gate 4 (5e.1.4): Scoring + Colour consistency
-  const scoredDefects: DefectItem[] = keptComps.map((c) => {
-    const zTerm = clamp((c.peakZ - zThreshold) / Math.max(2, maxPeakZ - zThreshold), 0, 1);
-    const areaTerm = clamp(c.area / (0.0018 * regionArea), 0, 1);
-    const rawScore = 100 * (0.6 * zTerm + 0.25 * areaTerm + 0.15 * c.shapeFit);
-    let score = Math.round(clamp(rawScore, scoreFloor, 96));
-    const coverage = (c.area / regionArea) * 100;
-
-    let severity: SeverityLevel = 'low';
-    if (coverage > 0.35 || (c.cls === 'crack' && coverage > 0.06)) {
-      severity = 'high';
-    } else if (coverage > 0.09 || score >= 80) {
-      severity = 'medium';
+  // Check if entire frame is genuinely greyscale (Task 7)
+  let isGreyscaleFrame = true;
+  const frameStride = Math.max(4, Math.floor(n / 10000) * 4);
+  for (let p = 0; p < rgba.length; p += frameStride) {
+    const mx = Math.max(rgba[p], rgba[p + 1], rgba[p + 2]);
+    const mn = Math.min(rgba[p], rgba[p + 1], rgba[p + 2]);
+    if (mx - mn >= 2) {
+      isGreyscaleFrame = false;
+      break;
     }
+  }
 
-    // Gate 4: Compare median chroma inside component vs 6 px annulus
-    const insideChroma: number[] = [];
-    const stride = Math.max(1, Math.floor(c.indices.length / 400));
-    for (let i = 0; i < c.indices.length; i += stride) {
-      const p = c.indices[i] * 4;
-      const mx = Math.max(rgba[p], rgba[p + 1], rgba[p + 2]);
-      const mn = Math.min(rgba[p], rgba[p + 1], rgba[p + 2]);
-      insideChroma.push(mx - mn);
-    }
-
-    const annulusChroma: number[] = [];
-    const ax0 = Math.max(0, c.bbox.x - 6);
-    const ay0 = Math.max(0, c.bbox.y - 6);
-    const ax1 = Math.min(w - 1, c.bbox.x + c.bbox.w + 5);
-    const ay1 = Math.min(h - 1, c.bbox.y + c.bbox.h + 5);
-    const stepAnn = Math.max(1, Math.floor(((ax1 - ax0 + 1) * (ay1 - ay0 + 1)) / 600));
-    let seen = 0;
-    for (let yy = ay0; yy <= ay1; yy++) {
-      const row = yy * w;
-      for (let xx = ax0; xx <= ax1; xx++) {
-        const idx = row + xx;
-        if (!inRegion[idx] || compLabel[idx] === c.compId) continue;
-        if (seen++ % stepAnn !== 0) continue;
+    // Task 7 (Chroma rejection before scoring) + Step 10 (Scoring) + Task 2 (Weak score gate) + Task 5 (Severity)
+  const scoredDefects: DefectItem[] = [];
+  for (const c of keptComps) {
+    if (!isGreyscaleFrame) {
+      let compMaxAbsRes = 0;
+      for (let i = 0; i < c.indices.length; i++) {
+        const ar = Math.abs(residual[c.indices[i]]);
+        if (ar > compMaxAbsRes) compMaxAbsRes = ar;
+      }
+      const coreChromaThresh = 0.35 * compMaxAbsRes;
+      const insideChroma: number[] = [];
+      const stride = Math.max(1, Math.floor(c.indices.length / 2000));
+      for (let i = 0; i < c.indices.length; i += stride) {
+        const idx = c.indices[i];
+        if (Math.abs(residual[idx]) < coreChromaThresh) continue;
         const p = idx * 4;
         const mx = Math.max(rgba[p], rgba[p + 1], rgba[p + 2]);
         const mn = Math.min(rgba[p], rgba[p + 1], rgba[p + 2]);
-        annulusChroma.push(mx - mn);
+        insideChroma.push(mx - mn);
+      }
+      if (insideChroma.length === 0) {
+        for (let i = 0; i < c.indices.length; i += stride) {
+          const p = c.indices[i] * 4;
+          const mx = Math.max(rgba[p], rgba[p + 1], rgba[p + 2]);
+          const mn = Math.min(rgba[p], rgba[p + 1], rgba[p + 2]);
+          insideChroma.push(mx - mn);
+        }
+      }
+
+      const annulusChroma: number[] = [];
+      const ax0 = Math.max(0, c.bbox.x - 6);
+      const ay0 = Math.max(0, c.bbox.y - 6);
+      const ax1 = Math.min(w - 1, c.bbox.x + c.bbox.w + 5);
+      const ay1 = Math.min(h - 1, c.bbox.y + c.bbox.h + 5);
+      const stepAnn = Math.max(1, Math.floor(((ax1 - ax0 + 1) * (ay1 - ay0 + 1)) / 600));
+      let seen = 0;
+      for (let yy = ay0; yy <= ay1; yy++) {
+        const row = yy * w;
+        for (let xx = ax0; xx <= ax1; xx++) {
+          const idx = row + xx;
+          if (!inRegion[idx] || compLabel[idx] === c.compId) continue;
+          if (seen++ % stepAnn !== 0) continue;
+          const p = idx * 4;
+          const mx = Math.max(rgba[p], rgba[p + 1], rgba[p + 2]);
+          const mn = Math.min(rgba[p], rgba[p + 1], rgba[p + 2]);
+          annulusChroma.push(mx - mn);
+        }
+      }
+
+      if (insideChroma.length > 0 && annulusChroma.length > 0) {
+        const deltaChroma = Math.abs(medianUint8(insideChroma) - medianUint8(annulusChroma));
+        if (deltaChroma < 6) {
+          suppression.chroma++;
+          continue;
+        }
       }
     }
 
-    const flags: DefectFlag[] = [];
-    if (insideChroma.length > 0 && annulusChroma.length > 0) {
-      const deltaChroma = Math.abs(medianUint8(insideChroma) - medianUint8(annulusChroma));
-      if (deltaChroma < 6) {
-        score = Math.max(1, Math.round(score * 0.6));
-        severity = demoteSeverity(severity);
-        flags.push('luminance-only');
-      }
+    const zTerm = clamp((c.peakZ - zThreshold) / Math.max(2, maxPeakZ - zThreshold), 0, 1);
+    const areaTerm = clamp(c.area / (0.0018 * regionArea), 0, 1);
+    const rawScore = 100 * (0.6 * zTerm + 0.25 * areaTerm + 0.15 * c.shapeFit);
+    const score = Math.round(clamp(rawScore, scoreFloor, 96));
+
+    // Task 2: Reject weak findings below preset minScore
+    if (score < minScore) {
+      suppression.weak++;
+      continue;
     }
 
-    return {
+    const coverage = (c.area / regionArea) * 100;
+
+    // Task 5: Severity rule
+    let severity: SeverityLevel = 'low';
+    if ((coverage >= 0.3 && score >= 80) || (c.cls === 'crack' && coverage >= 0.05)) {
+      severity = 'high';
+    } else if (coverage >= 0.08 && score >= 55) {
+      severity = 'medium';
+    }
+
+    scoredDefects.push({
       cls: c.cls,
       score,
       severity,
@@ -981,9 +1036,8 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
       meanZ: c.meanZ,
       peakZ: c.peakZ,
       polarity: c.polarity,
-      ...(flags.length > 0 ? { flags } : {}),
-    };
-  });
+    });
+  }
 
   const sevRank: Record<SeverityLevel, number> = { high: 3, medium: 2, low: 1 };
   scoredDefects.sort((a, b) => {
@@ -1050,6 +1104,8 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
     defects,
     counts: summary.counts,
     total: summary.total,
+    trueTotal: scoredDefects.length,
+    truncated: scoredDefects.length > defects.length,
     totalCoverage: summary.totalCoverage,
     severity: summary.severity,
     status: summary.status,

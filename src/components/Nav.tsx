@@ -5,7 +5,7 @@ import { useRecord } from '../lib/record';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home' },
-  { to: '/inspect', label: 'AI Inspection' },
+  { to: '/inspect', label: 'CV Inspection' },
   { to: '/compare', label: 'Golden Reference' },
   { to: '/wafermap', label: 'Wafer Map' },
   { to: '/chip3d', label: '3D Chip' },
@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { to: '/library', label: 'Defect Library' },
   { to: '/history', label: 'History' },
   { to: '/reports', label: 'Reports' },
+  { to: '/datasets', label: 'Datasets & ML' },
   { to: '/how', label: 'How it works' },
 ];
 

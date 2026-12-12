@@ -187,7 +187,7 @@ export const Viewer: React.FC<ViewerProps> = ({
 
   const modes: { id: ViewerMode; label: string }[] = [
     { id: 'original', label: 'Original' },
-    { id: 'detection', label: 'AI detection' },
+    { id: 'detection', label: 'Detected' },
     { id: 'heatmap', label: 'Heatmap' },
     { id: 'compare', label: 'Compare' },
   ];

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { formatFindingCount } from '../lib/format';
 import { X } from 'lucide-react';
 import { DemoBadge, StatusBadge } from '../components/Badge';
 import { EmptyState } from '../components/EmptyState';
@@ -419,7 +420,7 @@ export const WaferMap: React.FC = () => {
                     <span className={`type-label ${statusBadgeClass(d.status)}`}>{d.status}</span>
                   </div>
                   <div className="type-dense font-mono tabular text-[#9FB0C9]">
-                    Row {d.row} · Col {d.col} · {d.findingCount} findings
+                    Row {d.row} · Col {d.col} · {formatFindingCount(d.findingCount)}
                   </div>
                 </div>
               ))}
