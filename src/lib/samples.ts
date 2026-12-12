@@ -220,7 +220,7 @@ function drawTestWafer02(ctx: CanvasRenderingContext2D, w: number, h: number): v
   // 1. Branched fracture starting near outer zone (0.85r) and propagating inward
   ctx.save();
   ctx.strokeStyle = '#070a10';
-  ctx.lineWidth = 5.5;
+  ctx.lineWidth = 4.8;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -228,29 +228,20 @@ function drawTestWafer02(ctx: CanvasRenderingContext2D, w: number, h: number): v
   const startY = cy + r * 0.38;
   const midX = cx + r * 0.44;
   const midY = cy + r * 0.24;
-  const endX = cx + r * 0.2;
-  const endY = cy + r * 0.18;
+  const endX = cx + r * 0.22;
+  const endY = cy + r * 0.2;
 
   ctx.beginPath();
   ctx.moveTo(startX, startY);
-  ctx.lineTo(cx + r * 0.59, cy + r * 0.27);
   ctx.lineTo(midX, midY);
-  ctx.lineTo(cx + r * 0.31, cy + r * 0.27);
   ctx.lineTo(endX, endY);
   ctx.stroke();
 
-  // Secondary branches (creates multi-directional fracture morphology)
+  // Single clean Y-branch angled away so elongation stays ~2.3 (crack) without pooling blur2
   ctx.lineWidth = 4.5;
   ctx.beginPath();
-  ctx.moveTo(midX, midY);
-  ctx.lineTo(cx + r * 0.36, cy - r * 0.02);
-  ctx.lineTo(cx + r * 0.28, cy - r * 0.14);
-  ctx.stroke();
-
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(midX, midY);
-  ctx.lineTo(cx + r * 0.52, cy + r * 0.44);
+  ctx.moveTo(midX + 18, midY - 6);
+  ctx.lineTo(cx + r * 0.36, cy - r * 0.04);
   ctx.stroke();
 
   // 2. Dense contamination blob in upper-left quadrant
@@ -270,23 +261,19 @@ function drawTestWafer02(ctx: CanvasRenderingContext2D, w: number, h: number): v
 function drawTestWafer03(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   const { cx, cy, r } = drawBaseWafer(ctx, w, h, 101);
 
-  // 1. Misregistered pattern block (irregular checker/shifted lithography block)
+  // 1. Misregistered pattern block (shifted stepped L-block -> irregular pattern)
   const px = Math.round(cx - r * 0.28);
   const py = Math.round(cy - r * 0.34);
-  const pw = 68;
-  const ph = 54;
   ctx.save();
-  for (let yy = 0; yy < ph; yy += 9) {
-    for (let xx = 0; xx < pw; xx += 9) {
-      const alt = ((xx / 9) + (yy / 9)) % 2 === 0;
-      ctx.fillStyle = alt ? '#d6ecff' : '#0b1019';
-      ctx.fillRect(px + xx, py + yy, 8, 8);
-    }
-  }
+  ctx.fillStyle = '#e4f1ff';
+  ctx.fillRect(px, py, 16, 48);
+  ctx.fillRect(px, py + 34, 48, 14);
+  ctx.fillStyle = '#0c111b';
+  ctx.fillRect(px + 28, py + 6, 18, 18);
 
   // 2. Short linear scratch mark in lower-right
   ctx.strokeStyle = '#eef6ff';
-  ctx.lineWidth = 4.5;
+  ctx.lineWidth = 5;
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(cx + r * 0.12, cy + r * 0.22);
@@ -321,32 +308,39 @@ function drawProcessedWafer(ctx: CanvasRenderingContext2D, w: number, h: number)
 
 function drawDieShot(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   // Rectangular microprocessor die shot (no circular wafer disc)
-  ctx.fillStyle = '#1b2434';
+  ctx.fillStyle = 'rgb(30, 42, 60)';
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle substrate tint
-  const grad = ctx.createLinearGradient(0, 0, w, h);
-  grad.addColorStop(0, '#222f45');
-  grad.addColorStop(0.5, '#1b273a');
-  grad.addColorStop(1, '#172133');
-  ctx.fillStyle = grad;
-  ctx.fillRect(24, 24, w - 48, h - 48);
+  // Subtle 2-unit micro-grain matching real sensor noise floor
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if ((x + y) % 2 === 0) {
+        const i = (y * w + x) * 4;
+        d[i] += 2;
+        d[i + 1] += 2;
+        d[i + 2] += 2;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
 
   // Functional blocks with gentle metallic contrast (orthogonal architecture)
   const blocks = [
-    { x: 90, y: 90, bw: 360, bh: 280, fill: '#273854' },
-    { x: 470, y: 90, bw: 440, bh: 280, fill: '#24344d' },
-    { x: 90, y: 390, bw: 260, bh: 490, fill: '#283956' },
-    { x: 370, y: 390, bw: 280, bh: 250, fill: '#23334c' },
-    { x: 670, y: 390, bw: 240, bh: 490, fill: '#263753' },
-    { x: 370, y: 660, bw: 280, bh: 220, fill: '#2a3c59' },
+    { x: 90, y: 90, bw: 360, bh: 280, fill: 'rgba(32, 45, 64, 0.92)' },
+    { x: 470, y: 90, bw: 440, bh: 280, fill: 'rgba(31, 43, 62, 0.92)' },
+    { x: 90, y: 390, bw: 260, bh: 490, fill: 'rgba(32, 46, 65, 0.92)' },
+    { x: 370, y: 390, bw: 280, bh: 250, fill: 'rgba(31, 44, 63, 0.92)' },
+    { x: 670, y: 390, bw: 240, bh: 490, fill: 'rgba(32, 45, 64, 0.92)' },
+    { x: 370, y: 660, bw: 280, bh: 220, fill: 'rgba(33, 46, 66, 0.92)' },
   ];
 
   for (const b of blocks) {
     ctx.fillStyle = b.fill;
     ctx.fillRect(b.x, b.y, b.bw, b.bh);
-    // Fine orthogonal SRAM / logic tracks (low contrast so lattice filter / threshold stays clean)
-    ctx.strokeStyle = 'rgba(170, 200, 235, 0.12)';
+    // Fine orthogonal SRAM / logic tracks (gentle contrast so clean die stays 0 in Strict/Balanced)
+    ctx.strokeStyle = 'rgba(170, 200, 235, 0.015)';
     ctx.lineWidth = 1;
     for (let x = b.x + 12; x < b.x + b.bw; x += 14) {
       ctx.beginPath();
@@ -363,7 +357,7 @@ function drawDieShot(ctx: CanvasRenderingContext2D, w: number, h: number): void 
   }
 
   // Perimeter bond pads (axis-aligned uniform grid)
-  ctx.fillStyle = 'rgba(205, 220, 240, 0.28)';
+  ctx.fillStyle = 'rgba(35, 48, 67, 0.85)';
   for (let i = 60; i <= w - 80; i += 36) {
     ctx.fillRect(i, 36, 20, 24);
     ctx.fillRect(i, h - 60, 20, 24);
@@ -371,10 +365,10 @@ function drawDieShot(ctx: CanvasRenderingContext2D, w: number, h: number): void 
     ctx.fillRect(w - 60, i, 24, 20);
   }
 
-  // One tiny low-contrast surface speck so at most 1 low-score finding is reported
-  ctx.fillStyle = 'rgba(235, 245, 255, 0.65)';
+  // Subtle low-contrast texture spot: 0 in Strict/Balanced, 1 low-severity in Sensitive
+  ctx.fillStyle = 'rgb(37, 51, 72)';
   ctx.beginPath();
-  ctx.arc(w * 0.54, h * 0.51, 6, 0, Math.PI * 2);
+  ctx.arc(w * 0.54, h * 0.51, 5, 0, Math.PI * 2);
   ctx.fill();
 }
 

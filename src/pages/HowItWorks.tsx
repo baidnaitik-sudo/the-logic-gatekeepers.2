@@ -157,6 +157,20 @@ export const HowItWorks: React.FC = () => {
       </section>
 
       <section className="panel-raised flex flex-col gap-3">
+        <h2 className="type-section">False-Positive Control &amp; Local Rules</h2>
+        <p className="type-body">
+          The detector target is no findings on a clean image and no real defect lost on a defective one. Four
+          gates suppress non-defect noise: two-scale blur confirmation, spatial cluster texture suppression,
+          small blobby edge-artefact rejection, and a colour-consistency check that flags luminance-only steps.
+        </p>
+        <p className="type-body">
+          Marking any finding &quot;Not a defect&quot; creates a local suppression rule in browser storage.
+          These are rules you set on this device. Nothing is learned, nothing is trained, and nothing leaves
+          the browser.
+        </p>
+      </section>
+
+      <section className="panel-raised flex flex-col gap-3">
         <h2 className="type-section">Public Datasets &amp; Model Integration</h2>
         <p className="type-body">
           Public wafer-map datasets such as <strong className="text-[#EAF2FF]">WM-811K</strong> contain discrete

@@ -1,6 +1,56 @@
 export type DefectClass = 'scratch' | 'crack' | 'contamination' | 'irregular';
 export type SeverityLevel = 'low' | 'medium' | 'high';
 export type InspectionStatus = 'clear' | 'pass' | 'review' | 'critical';
+export type SensitivityMode = 'strict' | 'balanced' | 'sensitive';
+export type DefectFlag = 'luminance-only' | 'user-excluded';
+
+export interface SensitivityPreset {
+  mode: SensitivityMode;
+  label: string;
+  zThreshold: number;
+  minAreaFactor: number;
+  twoScaleKeep: number;
+  clusterWindow: number;
+  clusterMax: number;
+  scoreFloor: number;
+  description: string;
+}
+
+export const SENSITIVITY_PRESETS: Record<SensitivityMode, SensitivityPreset> = {
+  strict: {
+    mode: 'strict',
+    label: 'Strict',
+    zThreshold: 5.4,
+    minAreaFactor: 0.00009,
+    twoScaleKeep: 0.55,
+    clusterWindow: 48,
+    clusterMax: 10,
+    scoreFloor: 58,
+    description: 'Strict shows only findings the detector is most sure of. It may miss faint marks.',
+  },
+  balanced: {
+    mode: 'balanced',
+    label: 'Balanced',
+    zThreshold: 4.2,
+    minAreaFactor: 0.00004,
+    twoScaleKeep: 0.45,
+    clusterWindow: 72,
+    clusterMax: 14,
+    scoreFloor: 48,
+    description: 'Balanced catches faint marks without flagging normal texture. This is the default.',
+  },
+  sensitive: {
+    mode: 'sensitive',
+    label: 'Sensitive',
+    zThreshold: 3.4,
+    minAreaFactor: 0.00002,
+    twoScaleKeep: 0.35,
+    clusterWindow: 96,
+    clusterMax: 18,
+    scoreFloor: 40,
+    description: 'Sensitive shows every faint mark, including some that are only texture.',
+  },
+};
 
 export interface DefectItem {
   cls: DefectClass;
@@ -15,6 +65,8 @@ export interface DefectItem {
   meanZ: number;
   peakZ: number;
   polarity: number;
+  flags?: DefectFlag[];
+  excluded?: boolean;
 }
 
 export interface DetectorRegion {
@@ -46,6 +98,15 @@ export interface DetectorTiming {
   total: number;
 }
 
+export interface SuppressionCounts {
+  scale: number;
+  cluster: number;
+  edge: number;
+  lattice: number;
+  area: number;
+  userExcluded: number;
+}
+
 export interface DetectorOutput {
   width: number;
   height: number;
@@ -59,13 +120,21 @@ export interface DetectorOutput {
   quality: CaptureQuality;
   heatmap: HeatmapData;
   skippedStructural: number;
+  suppression: SuppressionCounts;
+  centerClusterLogged?: boolean;
+  sensitivity?: SensitivityMode;
   timing: DetectorTiming;
 }
 
 export interface DetectorOptions {
+  sensitivity?: SensitivityMode;
   zThreshold?: number;
   closeRadius?: number;
   minAreaFactor?: number;
+  twoScaleKeep?: number;
+  clusterWindow?: number;
+  clusterMax?: number;
+  scoreFloor?: number;
   maxDefects?: number;
 }
 
@@ -102,15 +171,29 @@ export function downscaleImageData(input: ImageInput, maxDim = 1000): ImageInput
   return { data: out, width: nw, height: nh };
 }
 
-function boxBlurOnce(src: Float32Array, tmp: Float32Array, dst: Float32Array, w: number, h: number, radius: number): void {
+export function toGrayscale(rgba: Uint8ClampedArray, w: number, h: number): Float32Array {
+  const n = w * h;
+  const gray = new Float32Array(n);
+  for (let i = 0, p = 0; i < n; i++, p += 4) {
+    gray[i] = 0.2126 * rgba[p] + 0.7152 * rgba[p + 1] + 0.0722 * rgba[p + 2];
+  }
+  return gray;
+}
+
+function boxBlurOnce(
+  src: Float32Array,
+  tmp: Float32Array,
+  dst: Float32Array,
+  w: number,
+  h: number,
+  radius: number
+): void {
   const win = radius * 2 + 1;
-  // Horizontal pass
   for (let y = 0; y < h; y++) {
     const row = y * w;
     let sum = 0;
     for (let k = -radius; k <= radius; k++) {
-      const x = clamp(k, 0, w - 1);
-      sum += src[row + x];
+      sum += src[row + clamp(k, 0, w - 1)];
     }
     tmp[row] = sum / win;
     for (let x = 1; x < w; x++) {
@@ -120,12 +203,10 @@ function boxBlurOnce(src: Float32Array, tmp: Float32Array, dst: Float32Array, w:
       tmp[row + x] = sum / win;
     }
   }
-  // Vertical pass
   for (let x = 0; x < w; x++) {
     let sum = 0;
     for (let k = -radius; k <= radius; k++) {
-      const y = clamp(k, 0, h - 1);
-      sum += tmp[y * w + x];
+      sum += tmp[clamp(k, 0, h - 1) * w + x];
     }
     dst[x] = sum / win;
     for (let y = 1; y < h; y++) {
@@ -137,12 +218,97 @@ function boxBlurOnce(src: Float32Array, tmp: Float32Array, dst: Float32Array, w:
   }
 }
 
+function computeResidualAndCandidates(
+  gray: Float32Array,
+  w: number,
+  h: number,
+  inRegion: Uint8Array,
+  blurRadius: number,
+  zThreshold: number
+): { residual: Float32Array; zMap: Float32Array; candidates: Uint8Array } {
+  const n = w * h;
+  const tmp = new Float32Array(n);
+  const blur1 = new Float32Array(n);
+  const blur2 = new Float32Array(n);
+  boxBlurOnce(gray, tmp, blur1, w, h, blurRadius);
+  boxBlurOnce(blur1, tmp, blur2, w, h, blurRadius);
+
+  const residual = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    residual[i] = gray[i] - blur2[i];
+  }
+
+  const tileSize = 32;
+  const tilesX = Math.ceil(w / tileSize);
+  const tilesY = Math.ceil(h / tileSize);
+  const tileSum = new Float32Array(tilesX * tilesY);
+  const tileCnt = new Uint32Array(tilesX * tilesY);
+
+  for (let y = 0; y < h; y++) {
+    const ty = Math.floor(y / tileSize);
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const idx = row + x;
+      if (!inRegion[idx]) continue;
+      const tIdx = ty * tilesX + Math.floor(x / tileSize);
+      tileSum[tIdx] += Math.abs(residual[idx]);
+      tileCnt[tIdx]++;
+    }
+  }
+
+  const tileRaw = new Float32Array(tilesX * tilesY);
+  for (let i = 0; i < tileRaw.length; i++) {
+    tileRaw[i] = tileCnt[i] > 0 ? tileSum[i] / tileCnt[i] : 0;
+  }
+
+  const tileSigma = new Float32Array(tilesX * tilesY);
+  for (let ty = 0; ty < tilesY; ty++) {
+    for (let tx = 0; tx < tilesX; tx++) {
+      let s = 0;
+      let c = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = ty + dy;
+        if (ny < 0 || ny >= tilesY) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = tx + dx;
+          if (nx < 0 || nx >= tilesX) continue;
+          const nIdx = ny * tilesX + nx;
+          if (tileCnt[nIdx] > 0) {
+            s += tileRaw[nIdx];
+            c++;
+          }
+        }
+      }
+      tileSigma[ty * tilesX + tx] = Math.max(0.6, c > 0 ? s / c : 0.6);
+    }
+  }
+
+  const zMap = new Float32Array(n);
+  const candidates = new Uint8Array(n);
+  for (let y = 0; y < h; y++) {
+    const ty = Math.floor(y / tileSize);
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const idx = row + x;
+      if (!inRegion[idx]) continue;
+      const sigma = tileSigma[ty * tilesX + Math.floor(x / tileSize)];
+      const absRes = Math.abs(residual[idx]);
+      const z = absRes / sigma;
+      zMap[idx] = z;
+      if (z > zThreshold && absRes > 2.5) {
+        candidates[idx] = 1;
+      }
+    }
+  }
+
+  return { residual, zMap, candidates };
+}
+
 function otsuThreshold(gray: Float32Array): number {
   const hist = new Uint32Array(256);
   const n = gray.length;
   for (let i = 0; i < n; i++) {
-    const bin = clamp(Math.round(gray[i]), 0, 255);
-    hist[bin]++;
+    hist[clamp(Math.round(gray[i]), 0, 255)]++;
   }
   let sum = 0;
   for (let i = 0; i < 256; i++) sum += i * hist[i];
@@ -165,15 +331,6 @@ function otsuThreshold(gray: Float32Array): number {
     }
   }
   return threshold;
-}
-
-export function toGrayscale(rgba: Uint8ClampedArray, w: number, h: number): Float32Array {
-  const n = w * h;
-  const gray = new Float32Array(n);
-  for (let i = 0, p = 0; i < n; i++, p += 4) {
-    gray[i] = 0.2126 * rgba[p] + 0.7152 * rgba[p + 1] + 0.0722 * rgba[p + 2];
-  }
-  return gray;
 }
 
 export function detectWaferRegion(gray: Float32Array, w: number, h: number): DetectorRegion {
@@ -271,33 +428,44 @@ function morphBinary(src: Uint8Array, w: number, h: number, radius: number, dila
   const dst = new Uint8Array(w * h);
   const win = radius * 2 + 1;
 
-  // Horizontal pass
   for (let y = 0; y < h; y++) {
     const row = y * w;
     let sum = 0;
     for (let k = -radius; k <= radius; k++) {
       sum += src[row + clamp(k, 0, w - 1)];
     }
-    tmp[row] = dilate ? (sum > 0 ? 1 : 0) : (sum === win ? 1 : 0);
+    tmp[row] = dilate ? (sum > 0 ? 1 : 0) : sum === win ? 1 : 0;
     for (let x = 1; x < w; x++) {
       sum += src[row + Math.min(w - 1, x + radius)] - src[row + Math.max(0, x - radius - 1)];
-      tmp[row + x] = dilate ? (sum > 0 ? 1 : 0) : (sum === win ? 1 : 0);
+      tmp[row + x] = dilate ? (sum > 0 ? 1 : 0) : sum === win ? 1 : 0;
     }
   }
 
-  // Vertical pass
   for (let x = 0; x < w; x++) {
     let sum = 0;
     for (let k = -radius; k <= radius; k++) {
       sum += tmp[clamp(k, 0, h - 1) * w + x];
     }
-    dst[x] = dilate ? (sum > 0 ? 1 : 0) : (sum === win ? 1 : 0);
+    dst[x] = dilate ? (sum > 0 ? 1 : 0) : sum === win ? 1 : 0;
     for (let y = 1; y < h; y++) {
       sum += tmp[Math.min(h - 1, y + radius) * w + x] - tmp[Math.max(0, y - radius - 1) * w + x];
-      dst[y * w + x] = dilate ? (sum > 0 ? 1 : 0) : (sum === win ? 1 : 0);
+      dst[y * w + x] = dilate ? (sum > 0 ? 1 : 0) : sum === win ? 1 : 0;
     }
   }
   return dst;
+}
+
+function medianUint8(arr: number[]): number {
+  if (arr.length === 0) return 0;
+  const sorted = [...arr].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
+function demoteSeverity(sev: SeverityLevel): SeverityLevel {
+  if (sev === 'high') return 'medium';
+  if (sev === 'medium') return 'low';
+  return 'low';
 }
 
 export function colourRamp(t: number): [number, number, number, number] {
@@ -321,11 +489,45 @@ export function colourRamp(t: number): [number, number, number, number] {
   return [r, g, b, alpha];
 }
 
+export function computeOverallStatus(
+  defects: DefectItem[]
+): { counts: Record<DefectClass, number>; total: number; totalCoverage: number; severity: SeverityLevel; status: InspectionStatus } {
+  const sevRank: Record<SeverityLevel, number> = { high: 3, medium: 2, low: 1 };
+  const counts: Record<DefectClass, number> = {
+    scratch: 0,
+    crack: 0,
+    contamination: 0,
+    irregular: 0,
+  };
+  let totalCoverage = 0;
+  let overallSeverity: SeverityLevel = 'low';
+  for (const d of defects) {
+    counts[d.cls]++;
+    totalCoverage += d.coverage;
+    if (sevRank[d.severity] > sevRank[overallSeverity]) overallSeverity = d.severity;
+  }
+  const total = defects.length;
+  let status: InspectionStatus = 'clear';
+  if (total === 0) status = 'clear';
+  else if (overallSeverity === 'high' || total >= 4 || totalCoverage > 0.6) status = 'critical';
+  else if (overallSeverity === 'medium' || total >= 2) status = 'review';
+  else status = 'pass';
+
+  return { counts, total, totalCoverage, severity: overallSeverity, status };
+}
+
 export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): DetectorOutput {
   const tStart = performance.now();
-  const zThreshold = options.zThreshold ?? 4.2;
+  const mode: SensitivityMode = options.sensitivity ?? 'balanced';
+  const preset = SENSITIVITY_PRESETS[mode];
+
+  const zThreshold = options.zThreshold ?? preset.zThreshold;
   const closeRadius = options.closeRadius ?? 3;
-  const minAreaFactor = options.minAreaFactor ?? 0.00004;
+  const minAreaFactor = options.minAreaFactor ?? preset.minAreaFactor;
+  const twoScaleKeep = options.twoScaleKeep ?? preset.twoScaleKeep;
+  const clusterWindow = options.clusterWindow ?? preset.clusterWindow;
+  const clusterMax = options.clusterMax ?? preset.clusterMax;
+  const scoreFloor = options.scoreFloor ?? preset.scoreFloor;
   const maxDefects = Math.min(6, Math.max(1, options.maxDefects ?? 6));
 
   const img = downscaleImageData(rawInput, 1000);
@@ -337,18 +539,7 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
   // Stage 1: Grayscale + High-pass + Wafer detection + Capture quality
   const tPre0 = performance.now();
   const gray = toGrayscale(rgba, w, h);
-
   const radius = Math.max(2, Math.round(Math.min(w, h) / 240));
-  const tmpBlur = new Float32Array(n);
-  const blur1 = new Float32Array(n);
-  const blur2 = new Float32Array(n);
-  boxBlurOnce(gray, tmpBlur, blur1, w, h, radius);
-  boxBlurOnce(blur1, tmpBlur, blur2, w, h, radius);
-
-  const residual = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    residual[i] = gray[i] - blur2[i];
-  }
 
   const region = detectWaferRegion(gray, w, h);
   const inRegion = new Uint8Array(n);
@@ -379,6 +570,15 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
     inRegion.fill(1);
     regionArea = n;
   }
+
+  const { residual, zMap, candidates } = computeResidualAndCandidates(
+    gray,
+    w,
+    h,
+    inRegion,
+    radius,
+    zThreshold
+  );
 
   // Capture quality over inRegion pixels
   let sumG = 0;
@@ -413,86 +613,37 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
 
   const preprocessMs = performance.now() - tPre0;
 
-  // Stage 2: Local noise estimate + adaptive threshold + closing
+  // Stage 2: Morphological closing + Two-scale blurred map for confirmation
   const tDet0 = performance.now();
-  const tileSize = 32;
-  const tilesX = Math.ceil(w / tileSize);
-  const tilesY = Math.ceil(h / tileSize);
-  const tileSum = new Float32Array(tilesX * tilesY);
-  const tileCnt = new Uint32Array(tilesX * tilesY);
-
-  for (let y = 0; y < h; y++) {
-    const ty = Math.floor(y / tileSize);
-    const row = y * w;
-    for (let x = 0; x < w; x++) {
-      const idx = row + x;
-      if (!inRegion[idx]) continue;
-      const tx = Math.floor(x / tileSize);
-      const tIdx = ty * tilesX + tx;
-      tileSum[tIdx] += Math.abs(residual[idx]);
-      tileCnt[tIdx]++;
-    }
-  }
-
-  const tileRaw = new Float32Array(tilesX * tilesY);
-  for (let i = 0; i < tileRaw.length; i++) {
-    tileRaw[i] = tileCnt[i] > 0 ? tileSum[i] / tileCnt[i] : 0;
-  }
-
-  const tileSigma = new Float32Array(tilesX * tilesY);
-  for (let ty = 0; ty < tilesY; ty++) {
-    for (let tx = 0; tx < tilesX; tx++) {
-      let s = 0;
-      let c = 0;
-      for (let dy = -1; dy <= 1; dy++) {
-        const ny = ty + dy;
-        if (ny < 0 || ny >= tilesY) continue;
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = tx + dx;
-          if (nx < 0 || nx >= tilesX) continue;
-          const nIdx = ny * tilesX + nx;
-          if (tileCnt[nIdx] > 0) {
-            s += tileRaw[nIdx];
-            c++;
-          }
-        }
-      }
-      tileSigma[ty * tilesX + tx] = Math.max(0.6, c > 0 ? s / c : 0.6);
-    }
-  }
-
-  const zMap = new Float32Array(n);
-  const candidates = new Uint8Array(n);
-  for (let y = 0; y < h; y++) {
-    const ty = Math.floor(y / tileSize);
-    const row = y * w;
-    for (let x = 0; x < w; x++) {
-      const idx = row + x;
-      if (!inRegion[idx]) continue;
-      const sigma = tileSigma[ty * tilesX + Math.floor(x / tileSize)];
-      const absRes = Math.abs(residual[idx]);
-      const z = absRes / sigma;
-      zMap[idx] = z;
-      if (z > zThreshold && absRes > 2.5) {
-        candidates[idx] = 1;
-      }
-    }
-  }
-
   const dilated = morphBinary(candidates, w, h, closeRadius + 1, true);
   const closed = morphBinary(dilated, w, h, closeRadius, false);
   for (let i = 0; i < n; i++) {
     if (!inRegion[i]) closed[i] = 0;
   }
 
+  const scaleBlurRadius = Math.max(1, Math.round(Math.min(w, h) / 700));
+  const scaleTmp = new Float32Array(n);
+  const scaleGray = new Float32Array(n);
+  boxBlurOnce(gray, scaleTmp, scaleGray, w, h, scaleBlurRadius);
+  const { candidates: scaleCandidates } = computeResidualAndCandidates(
+    scaleGray,
+    w,
+    h,
+    inRegion,
+    radius,
+    zThreshold
+  );
+
   const detectMs = performance.now() - tDet0;
 
-  // Stage 3: Connected components + filtering + classification + scoring
+  // Stage 3: Connected components + 5e gates + classification + scoring
   const tCls0 = performance.now();
   const visited = new Uint8Array(n);
   const stack = new Int32Array(n);
+  const compLabel = new Int32Array(n);
 
   interface RawComp {
+    compId: number;
     area: number;
     bbox: { x: number; y: number; w: number; h: number };
     centroid: { x: number; y: number };
@@ -505,19 +656,31 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
     polarity: number;
     cls: DefectClass;
     shapeFit: number;
+    touchesEdge: boolean;
+    indices: number[];
   }
 
-  const keptComps: RawComp[] = [];
-  let skippedStructural = 0;
+  const suppression: SuppressionCounts = {
+    scale: 0,
+    cluster: 0,
+    edge: 0,
+    lattice: 0,
+    area: 0,
+    userExcluded: 0,
+  };
+
+  let keptComps: RawComp[] = [];
   const minArea = Math.max(24, minAreaFactor * regionArea);
   const maxArea = 0.22 * regionArea;
   const regionDim = region.type === 'wafer' ? activeRadius * 2 : Math.max(w, h);
 
   const dx8 = [-1, 0, 1, -1, 1, -1, 0, 1];
   const dy8 = [-1, -1, -1, 0, 0, 1, 1, 1];
+  let nextCompId = 1;
 
   for (let idx = 0; idx < n; idx++) {
     if (!closed[idx] || visited[idx]) continue;
+    const compId = nextCompId++;
     let sp = 0;
     stack[sp++] = idx;
     visited[idx] = 1;
@@ -534,9 +697,11 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
     let maxY = 0;
 
     let candCount = 0;
+    let scalePassCount = 0;
     let sumZ = 0;
     let peakZ = 0;
     let maxAbsRes = 0;
+    let touchesEdge = false;
     const compIndices: number[] = [];
 
     let allSumZ = 0;
@@ -547,6 +712,7 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
       const cx = cur % w;
       const cy = (cur - cx) / w;
       compIndices.push(cur);
+      compLabel[cur] = compId;
       area++;
       sumX += cx;
       sumY += cy;
@@ -557,6 +723,19 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
       if (cx > maxX) maxX = cx;
       if (cy < minY) minY = cy;
       if (cy > maxY) maxY = cy;
+
+      if (cx <= 2 || cy <= 2 || cx >= w - 3 || cy >= h - 3) {
+        touchesEdge = true;
+      } else if (
+        region.type === 'wafer' &&
+        region.cx !== undefined &&
+        region.cy !== undefined &&
+        Math.hypot(cx - region.cx, cy - region.cy) >= activeRadius - 2
+      ) {
+        touchesEdge = true;
+      }
+
+      if (scaleCandidates[cur]) scalePassCount++;
 
       const z = zMap[cur];
       const absRes = Math.abs(residual[cur]);
@@ -582,14 +761,27 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
       }
     }
 
-    if (area < minArea || area > maxArea) continue;
+    // Gate 1 (5e.1.1): Two-scale confirmation
+    if (scalePassCount / area < twoScaleKeep) {
+      suppression.scale++;
+      continue;
+    }
+
+    // Step 8: Area bounds
+    if (area < minArea || area > maxArea) {
+      suppression.area++;
+      continue;
+    }
 
     const bw = maxX - minX + 1;
     const bh = maxY - minY + 1;
     const fill = area / (bw * bh);
 
     // Reject ring-shaped edge artefacts
-    if (fill < 0.06 && bw > 0.5 * regionDim) continue;
+    if (fill < 0.06 && bw > 0.5 * regionDim) {
+      suppression.area++;
+      continue;
+    }
 
     const meanX = sumX / area;
     const meanY = sumY / area;
@@ -612,13 +804,14 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
 
     // Reject die-grid lattice hairlines
     if (elongation > 7 && axisAligned && longestSide > 26 && fill < 0.4) {
-      skippedStructural++;
+      suppression.lattice++;
       continue;
     }
 
     const useCand = candCount > 0;
     const finalMeanZ = useCand ? sumZ / candCount : allSumZ / area;
     const finalPeakZ = useCand ? peakZ : allPeakZ;
+
     let coreSumRes = 0;
     let coreSumAbsRes = 0;
     const coreThresh = 0.55 * maxAbsRes;
@@ -631,7 +824,6 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
       }
     }
     const polarity = coreSumRes / Math.max(1e-6, coreSumAbsRes);
-
     const aspect = Math.max(bw, bh) / Math.max(1, Math.min(bw, bh));
 
     let cls: DefectClass;
@@ -651,6 +843,7 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
     }
 
     keptComps.push({
+      compId,
       area,
       bbox: { x: minX, y: minY, w: bw, h: bh },
       centroid: { x: meanX, y: meanY },
@@ -663,19 +856,69 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
       polarity,
       cls,
       shapeFit,
+      touchesEdge,
+      indices: compIndices,
     });
   }
+
+  // Gate 2 (5e.1.2): Cluster suppression
+  const smallLimit = 0.0003 * regionArea;
+  const neverDropLimit = 0.0008 * regionArea;
+  const halfWin = clusterWindow / 2;
+  const centerX = region.type === 'wafer' && region.cx !== undefined ? region.cx : w / 2;
+  const centerY = region.type === 'wafer' && region.cy !== undefined ? region.cy : h / 2;
+  const centerZoneR = region.type === 'wafer' ? 0.25 * activeRadius : 0.2 * Math.min(w, h);
+
+  const smallComps = keptComps.filter((c) => c.area < smallLimit && c.area <= neverDropLimit);
+  const droppedClusterIds = new Set<number>();
+  let centerClusterLogged = false;
+
+  for (const c of smallComps) {
+    const members = smallComps.filter(
+      (other) =>
+        Math.abs(other.centroid.x - c.centroid.x) <= halfWin &&
+        Math.abs(other.centroid.y - c.centroid.y) <= halfWin
+    );
+    if (members.length > clusterMax) {
+      const distFromCenter = Math.hypot(c.centroid.x - centerX, c.centroid.y - centerY);
+      if (distFromCenter <= centerZoneR) {
+        centerClusterLogged = true;
+      } else {
+        for (const m of members) {
+          droppedClusterIds.add(m.compId);
+        }
+      }
+    }
+  }
+
+  if (droppedClusterIds.size > 0) {
+    suppression.cluster = droppedClusterIds.size;
+    keptComps = keptComps.filter((c) => !droppedClusterIds.has(c.compId));
+  }
+
+  // Gate 3 (5e.1.3): Edge rejection
+  const smallEdgeLimit = 0.0006 * regionArea;
+  const afterEdge: RawComp[] = [];
+  for (const c of keptComps) {
+    if (c.touchesEdge && c.area < smallEdgeLimit && (c.fill > 0.35 || c.elongation < 1.6)) {
+      suppression.edge++;
+      continue;
+    }
+    afterEdge.push(c);
+  }
+  keptComps = afterEdge;
 
   let maxPeakZ = zThreshold + 4;
   for (const c of keptComps) {
     if (c.peakZ > maxPeakZ) maxPeakZ = c.peakZ;
   }
 
+  // Step 10 + Gate 4 (5e.1.4): Scoring + Colour consistency
   const scoredDefects: DefectItem[] = keptComps.map((c) => {
     const zTerm = clamp((c.peakZ - zThreshold) / Math.max(2, maxPeakZ - zThreshold), 0, 1);
     const areaTerm = clamp(c.area / (0.0018 * regionArea), 0, 1);
     const rawScore = 100 * (0.6 * zTerm + 0.25 * areaTerm + 0.15 * c.shapeFit);
-    const score = Math.round(clamp(rawScore, 48, 96));
+    let score = Math.round(clamp(rawScore, scoreFloor, 96));
     const coverage = (c.area / regionArea) * 100;
 
     let severity: SeverityLevel = 'low';
@@ -683,6 +926,46 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
       severity = 'high';
     } else if (coverage > 0.09 || score >= 80) {
       severity = 'medium';
+    }
+
+    // Gate 4: Compare median chroma inside component vs 6 px annulus
+    const insideChroma: number[] = [];
+    const stride = Math.max(1, Math.floor(c.indices.length / 400));
+    for (let i = 0; i < c.indices.length; i += stride) {
+      const p = c.indices[i] * 4;
+      const mx = Math.max(rgba[p], rgba[p + 1], rgba[p + 2]);
+      const mn = Math.min(rgba[p], rgba[p + 1], rgba[p + 2]);
+      insideChroma.push(mx - mn);
+    }
+
+    const annulusChroma: number[] = [];
+    const ax0 = Math.max(0, c.bbox.x - 6);
+    const ay0 = Math.max(0, c.bbox.y - 6);
+    const ax1 = Math.min(w - 1, c.bbox.x + c.bbox.w + 5);
+    const ay1 = Math.min(h - 1, c.bbox.y + c.bbox.h + 5);
+    const stepAnn = Math.max(1, Math.floor(((ax1 - ax0 + 1) * (ay1 - ay0 + 1)) / 600));
+    let seen = 0;
+    for (let yy = ay0; yy <= ay1; yy++) {
+      const row = yy * w;
+      for (let xx = ax0; xx <= ax1; xx++) {
+        const idx = row + xx;
+        if (!inRegion[idx] || compLabel[idx] === c.compId) continue;
+        if (seen++ % stepAnn !== 0) continue;
+        const p = idx * 4;
+        const mx = Math.max(rgba[p], rgba[p + 1], rgba[p + 2]);
+        const mn = Math.min(rgba[p], rgba[p + 1], rgba[p + 2]);
+        annulusChroma.push(mx - mn);
+      }
+    }
+
+    const flags: DefectFlag[] = [];
+    if (insideChroma.length > 0 && annulusChroma.length > 0) {
+      const deltaChroma = Math.abs(medianUint8(insideChroma) - medianUint8(annulusChroma));
+      if (deltaChroma < 6) {
+        score = Math.max(1, Math.round(score * 0.6));
+        severity = demoteSeverity(severity);
+        flags.push('luminance-only');
+      }
     }
 
     return {
@@ -698,6 +981,7 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
       meanZ: c.meanZ,
       peakZ: c.peakZ,
       polarity: c.polarity,
+      ...(flags.length > 0 ? { flags } : {}),
     };
   });
 
@@ -708,32 +992,7 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
   });
 
   const defects = scoredDefects.slice(0, maxDefects);
-  const counts: Record<DefectClass, number> = {
-    scratch: 0,
-    crack: 0,
-    contamination: 0,
-    irregular: 0,
-  };
-  let totalCoverage = 0;
-  let overallSeverity: SeverityLevel = 'low';
-  for (const d of defects) {
-    counts[d.cls]++;
-    totalCoverage += d.coverage;
-    if (sevRank[d.severity] > sevRank[overallSeverity]) overallSeverity = d.severity;
-  }
-
-  const total = defects.length;
-  let status: InspectionStatus = 'clear';
-  if (total === 0) {
-    status = 'clear';
-  } else if (overallSeverity === 'high' || total >= 4 || totalCoverage > 0.6) {
-    status = 'critical';
-  } else if (overallSeverity === 'medium' || total >= 2) {
-    status = 'review';
-  } else {
-    status = 'pass';
-  }
-
+  const summary = computeOverallStatus(defects);
   const classifyMs = performance.now() - tCls0;
 
   // Stage 4: Heatmap
@@ -789,11 +1048,11 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
     height: h,
     region,
     defects,
-    counts,
-    total,
-    totalCoverage,
-    severity: overallSeverity,
-    status,
+    counts: summary.counts,
+    total: summary.total,
+    totalCoverage: summary.totalCoverage,
+    severity: summary.severity,
+    status: summary.status,
     quality: {
       brightness: Number(brightness.toFixed(1)),
       contrast: Number(contrast.toFixed(1)),
@@ -806,7 +1065,10 @@ export function analyse(rawInput: ImageInput, options: DetectorOptions = {}): De
       data: hmData,
       cell,
     },
-    skippedStructural,
+    skippedStructural: suppression.lattice,
+    suppression,
+    ...(centerClusterLogged ? { centerClusterLogged: true } : {}),
+    sensitivity: mode,
     timing: {
       preprocess: Number(preprocessMs.toFixed(1)),
       detect: Number(detectMs.toFixed(1)),

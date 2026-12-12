@@ -181,12 +181,13 @@ const ChipScene: React.FC<{
 };
 
 export const Chip3D: React.FC = () => {
-  const { current } = useRecord();
+  const { current, markNotADefect, restoreExcludedDefect } = useRecord();
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const [exploded, setExploded] = useState(0);
   const [displayMode, setDisplayMode] = useState<DisplayMode>('defects');
   const [selectedIdx, setSelectedIdx] = useState<number | null>(0);
   const [webglFailed, setWebglFailed] = useState<boolean>(() => !hasWebGLSupport());
+  const [undoToast, setUndoToast] = useState<{ ruleId: string; label: string } | null>(null);
 
   useEffect(() => {
     setSelectedIdx(current && current.result.defects.length > 0 ? 0 : null);
@@ -411,6 +412,45 @@ export const Chip3D: React.FC = () => {
                   <span className="w-[120px] shrink-0 text-[#7C8DA6]">Area share</span>
                   <span className="text-[#EAF2FF]">{formatPercent(selected.coverage, 3)}</span>
                 </div>
+                {selected.flags?.includes('luminance-only') && (
+                  <div className="type-meta text-[#F59E0B]">
+                    brightness edge only, no colour signature
+                  </div>
+                )}
+              </div>
+
+              <div className="hairline flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ruleId = await markNotADefect(selectedIdx);
+                    if (ruleId) {
+                      setUndoToast({
+                        ruleId,
+                        label: `Marked finding #${selectedIdx + 1} (${classLabel(selected.cls)}) as not a defect.`,
+                      });
+                    }
+                  }}
+                  className="btn-secondary w-full"
+                >
+                  Not a defect
+                </button>
+                {undoToast && (
+                  <div className="flex items-center justify-between gap-2 type-meta text-[#EAF2FF]">
+                    <span>{undoToast.label}</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const id = undoToast.ruleId;
+                        setUndoToast(null);
+                        await restoreExcludedDefect(id);
+                      }}
+                      className="btn-secondary"
+                    >
+                      Undo
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

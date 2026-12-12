@@ -46,6 +46,7 @@ export const Report: React.FC = () => {
   const recSeverity = fullRec ? fullRec.result.severity : compactRec!.severity;
   const recCoverage = fullRec ? fullRec.result.totalCoverage : compactRec!.coverage;
   const recMs = fullRec ? fullRec.result.timing.total : compactRec!.ms;
+  const recExcluded = fullRec ? fullRec.excludedDefects.length : compactRec!.userExcluded ?? 0;
 
   const defects = fullRec
     ? fullRec.result.defects.map((d) => ({
@@ -218,6 +219,11 @@ export const Report: React.FC = () => {
         <section className="flex flex-col gap-2">
           <h2 className="type-label !text-slate-500">Summary</h2>
           <p className="type-body !text-slate-700">{summaryParagraph}</p>
+          {recExcluded > 0 && (
+            <p className="type-meta font-mono !text-slate-600">
+              {recExcluded} {recExcluded === 1 ? 'finding' : 'findings'} excluded by the operator.
+            </p>
+          )}
         </section>
 
         <section className="flex flex-col gap-2">

@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Box, CheckCircle2, FileText, Play, RefreshCw, Upload, Wrench } from 'lucide-react';
+import { Box, CheckCircle2, ChevronDown, ChevronUp, FileText, Play, RefreshCw, Upload, Wrench } from 'lucide-react';
 import { DemoBadge, StatusBadge } from '../components/Badge';
 import { DefectList } from '../components/DefectList';
 import { Kpi } from '../components/Kpi';
 import { Viewer, type ViewerMode } from '../components/Viewer';
+import { SENSITIVITY_PRESETS, type SensitivityMode } from '../lib/detector';
 import { formatBytes, formatMs, formatPercent } from '../lib/format';
 import { useRecord } from '../lib/record';
 import { getSampleDataUrl, getSampleSpec, SAMPLE_SPECS, type SampleId } from '../lib/samples';
@@ -30,7 +31,14 @@ const MAX_BYTES = 12 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/jpg', 'image/png']);
 
 export const Studio: React.FC = () => {
-  const { current, inspectImageSource } = useRecord();
+  const {
+    current,
+    sensitivity,
+    setSensitivityMode,
+    markNotADefect,
+    restoreExcludedDefect,
+    inspectImageSource,
+  } = useRecord();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [queue, setQueue] = useState<SessionQueueItem[]>([]);
@@ -38,9 +46,11 @@ export const Studio: React.FC = () => {
   const [inspectionType, setInspectionType] = useState<'wafer' | 'component'>('wafer');
   const [detectorMode] = useState<'cv-v1'>('cv-v1');
 
-  const [zThreshold, setZThreshold] = useState<number>(4.2);
+  const [zThreshold, setZThreshold] = useState<number>(() => SENSITIVITY_PRESETS[sensitivity].zThreshold);
   const [closeRadius, setCloseRadius] = useState<number>(3);
-  const [minAreaFactor, setMinAreaFactor] = useState<number>(0.00004);
+  const [minAreaFactor, setMinAreaFactor] = useState<number>(
+    () => SENSITIVITY_PRESETS[sensitivity].minAreaFactor
+  );
 
   const [viewerMode, setViewerMode] = useState<ViewerMode>('detection');
   const [selectedDefectIdx, setSelectedDefectIdx] = useState<number | null>(null);
@@ -51,6 +61,15 @@ export const Studio: React.FC = () => {
   const [stageIdx, setStageIdx] = useState(0);
   const [progressPct, setProgressPct] = useState(0);
   const [slowRun, setSlowRun] = useState(false);
+
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [undoToast, setUndoToast] = useState<{ ruleId: string; label: string } | null>(null);
+
+  useEffect(() => {
+    const preset = SENSITIVITY_PRESETS[sensitivity];
+    setZThreshold(preset.zThreshold);
+    setMinAreaFactor(preset.minAreaFactor);
+  }, [sensitivity]);
 
   useEffect(() => {
     if (!activeItem && current) {
@@ -134,7 +153,7 @@ export const Studio: React.FC = () => {
     });
   };
 
-  const runInspection = async (overrideZ?: number) => {
+  const runInspection = async (overrideZ?: number, overrideMode?: SensitivityMode) => {
     if (!activeItem) {
       setErrorMsg('No image selected. Upload a JPG/PNG capture or load a bundled sample first.');
       return;
@@ -145,6 +164,9 @@ export const Studio: React.FC = () => {
     setStageIdx(0);
     setProgressPct(18);
     setSelectedDefectIdx(null);
+
+    const activeMode = overrideMode ?? sensitivity;
+    const preset = SENSITIVITY_PRESETS[activeMode];
 
     const slowTimer = window.setTimeout(() => setSlowRun(true), 1500);
     try {
@@ -164,9 +186,14 @@ export const Studio: React.FC = () => {
         type: inspectionType,
         sample: activeItem.sample,
         options: {
+          sensitivity: activeMode,
           zThreshold: zVal,
           closeRadius,
-          minAreaFactor,
+          minAreaFactor: overrideMode ? preset.minAreaFactor : minAreaFactor,
+          twoScaleKeep: preset.twoScaleKeep,
+          clusterWindow: preset.clusterWindow,
+          clusterMax: preset.clusterMax,
+          scoreFloor: preset.scoreFloor,
           maxDefects: 6,
         },
       });
@@ -182,8 +209,35 @@ export const Studio: React.FC = () => {
     }
   };
 
+  const handleSensitivitySelect = async (mode: SensitivityMode) => {
+    const preset = SENSITIVITY_PRESETS[mode];
+    setZThreshold(preset.zThreshold);
+    setMinAreaFactor(preset.minAreaFactor);
+    await setSensitivityMode(mode);
+    if (activeItem && (!current || current.sourceUrl !== activeItem.sourceUrl)) {
+      await runInspection(preset.zThreshold, mode);
+    }
+  };
+
+  const handleMarkNotDefect = async (idx: number) => {
+    const target = current?.result.defects[idx];
+    const ruleId = await markNotADefect(idx);
+    if (ruleId && target) {
+      setSelectedDefectIdx(null);
+      setUndoToast({ ruleId, label: `Marked finding #${idx + 1} (${target.cls}) as not a defect.` });
+    }
+  };
+
+  const handleUndoToast = async () => {
+    if (!undoToast) return;
+    const id = undoToast.ruleId;
+    setUndoToast(null);
+    await restoreExcludedDefect(id);
+  };
+
   const matchesCurrent = current && activeItem && current.sourceUrl === activeItem.sourceUrl;
   const activeResult = matchesCurrent ? current.result : null;
+  const sup = activeResult?.suppression;
 
   return (
     <div className="page-shell">
@@ -204,6 +258,20 @@ export const Studio: React.FC = () => {
       {errorMsg && (
         <div role="alert" className="error-banner break-anywhere">
           {errorMsg}
+        </div>
+      )}
+
+      {undoToast && (
+        <div className="panel-raised flex flex-wrap items-center justify-between gap-3">
+          <span className="type-body text-[#EAF2FF]">{undoToast.label}</span>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => void handleUndoToast()} className="btn-secondary">
+              Undo
+            </button>
+            <button type="button" onClick={() => setUndoToast(null)} className="btn-secondary">
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
@@ -228,9 +296,7 @@ export const Studio: React.FC = () => {
                 handleFiles(e.dataTransfer.files);
               }}
               className={`rounded-[10px] border border-dashed p-4 flex flex-col items-start gap-2 transition ${
-                dragOver
-                  ? 'border-[#00D9FF] bg-[#00D9FF]/10'
-                  : 'border-white/15 bg-white/[0.02]'
+                dragOver ? 'border-[#00D9FF] bg-[#00D9FF]/10' : 'border-white/15 bg-white/[0.02]'
               }`}
             >
               <div className="flex items-center gap-2">
@@ -323,6 +389,24 @@ export const Studio: React.FC = () => {
           <div className="panel flex flex-col gap-4">
             <span className="type-label">2. Inspection Parameters</span>
 
+            <div className="flex flex-col gap-2">
+              <span className="type-body text-[#9FB0C9]">Sensitivity</span>
+              <div className="grid grid-cols-3 gap-1" role="group" aria-label="Detector sensitivity">
+                {(['strict', 'balanced', 'sensitive'] as SensitivityMode[]).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => void handleSensitivitySelect(m)}
+                    disabled={running}
+                    className={`seg-btn ${sensitivity === m ? 'seg-btn-active' : ''}`}
+                  >
+                    {SENSITIVITY_PRESETS[m].label}
+                  </button>
+                ))}
+              </div>
+              <p className="type-meta text-[#9FB0C9]">{SENSITIVITY_PRESETS[sensitivity].description}</p>
+            </div>
+
             <div className="flex flex-col gap-1">
               <label className="type-body text-[#9FB0C9]" htmlFor="insp-type">
                 Inspection type
@@ -402,8 +486,8 @@ export const Studio: React.FC = () => {
                     className="ctrl-input w-full font-mono tabular"
                   >
                     <option value={0.00002}>0.00002</option>
-                    <option value={0.00004}>0.00004 (default)</option>
-                    <option value={0.0001}>0.00010</option>
+                    <option value={0.00004}>0.00004</option>
+                    <option value={0.00009}>0.00009</option>
                   </select>
                 </div>
               </div>
@@ -495,20 +579,80 @@ export const Studio: React.FC = () => {
                 />
               </div>
 
+              {/* Collapsible Filter Report (5e.2) */}
+              {sup && (
+                <div className="panel flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFilterOpen((v) => !v)}
+                    className="flex w-full items-center justify-between gap-2 text-left"
+                  >
+                    <span className="type-dense font-mono tabular text-[#9FB0C9]">
+                      Filter report — rejected:{' '}
+                      {sup.scale + sup.cluster + sup.edge + sup.lattice + sup.area} candidates · user
+                      excluded: {sup.userExcluded}
+                    </span>
+                    <span className="icon-box text-[#7C8DA6]" aria-hidden="true">
+                      {filterOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    </span>
+                  </button>
+                  {filterOpen && (
+                    <div className="hairline flex flex-col gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 font-mono type-meta tabular">
+                        <div className="flex flex-col gap-1">
+                          <span className="type-label">Scale</span>
+                          <span className="text-[#EAF2FF]">{sup.scale}</span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="type-label">Cluster</span>
+                          <span className="text-[#EAF2FF]">{sup.cluster}</span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="type-label">Edge</span>
+                          <span className="text-[#EAF2FF]">{sup.edge}</span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="type-label">Lattice</span>
+                          <span className="text-[#EAF2FF]">{sup.lattice}</span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="type-label">Area</span>
+                          <span className="text-[#EAF2FF]">{sup.area}</span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <span className="type-label">Excluded</span>
+                          <span className="text-[#EAF2FF]">{sup.userExcluded}</span>
+                        </div>
+                      </div>
+                      {activeResult.centerClusterLogged && (
+                        <p className="type-meta text-[#F59E0B]">
+                          Dense small-feature cluster near wafer centre was logged and retained as a potential
+                          process signature.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <p className="type-meta text-[#7C8DA6] max-w-[65ch]">
-                Image classification does not establish the electrical or functional condition of a chip, and a
-                clean result is not a certified pass. No accuracy figure is claimed.
+                Target: no findings on a clean image and no real defect lost on a defective one. Image
+                classification does not establish the electrical or functional condition of a chip, and a clean
+                result is not a certified pass. No accuracy figure is claimed.
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
                 <div className="md:col-span-7 panel">
                   <DefectList
                     defects={activeResult.defects}
+                    excludedDefects={current?.excludedDefects ?? []}
                     selectedIdx={selectedDefectIdx}
                     onSelect={(idx) => {
                       setSelectedDefectIdx(idx);
                       setViewerMode('detection');
                     }}
+                    onMarkNotDefect={(idx) => void handleMarkNotDefect(idx)}
+                    onRestoreExcluded={(ruleId) => void restoreExcludedDefect(ruleId)}
                   />
                 </div>
 
